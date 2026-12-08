@@ -8,7 +8,7 @@
 // Hoja "Link":  B1 = URL del Apps Script (termina en /exec)  ·  B2 = favicon (opcional)
 // Títulos de pestaña (opcionales):  B3 = pase  ·  B4 = pase grupal  ·  B5 = administración  ·  B6 = puerta
 // La variable de entorno APPS_SCRIPT_URL, si está cargada, tiene prioridad sobre B1.
-const SHEET_ID = "1UY8OdTVvWH4GIr0cWRIOJf46OXJ0tzRxP2rHRzBH-3M";
+const SHEET_ID = "13_8cDCsEH9KxYBGxD-xry_ejXEt1Ez6-iqRxlCJYn80";
 const HOJA = "Link";
 const FAVICON_DEFECTO = "https://cdn-icons-png.flaticon.com/128/7436/7436980.png";
 
