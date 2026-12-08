@@ -4,6 +4,7 @@
 //   /pase/{token}     -> ?pase={token}      (con ?ver=1 solo se mira, sin registrar ingreso)
 //   /grupo/{token}    -> ?grupo={token}
 // Los links viejos con un segmento de más (/admin/{lic}, /pase/{token}/{lic}) siguen funcionando.
+// Diagnóstico: agregá ?debug=1 a cualquier link (ej. /admin?debug=1) para ver qué URL se está usando.
 
 // Hoja "Link":  B1 = URL del Apps Script (termina en /exec)  ·  B2 = favicon (opcional)
 // Títulos de pestaña (opcionales):  B3 = pase  ·  B4 = pase grupal  ·  B5 = administración  ·  B6 = puerta
@@ -16,7 +17,7 @@ const FAVICON_DEFECTO = "https://cdn-icons-png.flaticon.com/128/7436/7436980.png
 const TITULOS = { pase: "Pase", grupo: "Pase grupal", admin: "Chronos · Administración", escaner: "Chronos · Puerta" };
 const CELDAS_TITULOS = { pase: "B3", grupo: "B4", admin: "B5", escaner: "B6" };
 
-let cache = { url: "", icono: "", titulos: {}, t: 0 };
+let cache = { url: "", icono: "", titulos: {}, fuente: "", t: 0 };
 
 // Lee una sola celda de la hoja como texto
 async function leerCelda(celda) {
@@ -48,10 +49,32 @@ async function obtenerConfig() {
   modos.forEach((m, i) => { titulos[m] = textos[i].slice(0, 80) || TITULOS[m]; });
   const m = b1.match(/https:\/\/script\.google\.com\/[^",\s]+/);
   if (!m) throw new Error("No se encontró el enlace en la celda B1");
-  cache = { url: m[0], icono: normalizarIcono(b2), titulos, t: Date.now() };
+  cache = {
+    url: m[0],
+    icono: normalizarIcono(b2),
+    titulos,
+    fuente: fija ? "variable de entorno APPS_SCRIPT_URL" : "celda B1 de la hoja Link",
+    t: Date.now(),
+  };
   return cache;
 }
 
+function paginaDebug(res, config, destino) {
+  const edad = Math.round((Date.now() - config.t) / 1000);
+  const texto = [
+    "CHRONOS · diagnóstico",
+    "",
+    "Fuente de la URL : " + config.fuente,
+    "URL base         : " + config.url,
+    "Destino final    : " + destino,
+    "Ícono            : " + config.icono,
+    "Antigüedad caché : " + edad + " s (se renueva a los 60 s)",
+    "Títulos          : " + JSON.stringify(config.titulos),
+  ].join("\n");
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(200).send(texto);
+}
 
 function paginaIframe(res, destino, titulo, icono) {
   const html = `<!DOCTYPE html>
@@ -105,6 +128,8 @@ module.exports = async (req, res) => {
 
   let destino = esPase ? `${base}?${modo}=${encodeURIComponent(token)}` : `${base}?${modo}=true`;
   if (modo === "pase" && req.query.ver) destino += "&ver=1";
+
+  if (req.query.debug) return paginaDebug(res, config, destino);
 
   return paginaIframe(res, destino, config.titulos[modo], config.icono);
 };
