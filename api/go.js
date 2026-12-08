@@ -23,8 +23,12 @@ let cache = { url: "", icono: "", titulos: {}, fuente: "", t: 0 };
 async function leerCelda(celda) {
   const u = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(HOJA)}&range=${celda}:${celda}&headers=0`;
   const r = await fetch(u, { redirect: "follow" });
-  if (!r.ok) throw new Error("No se pudo leer la hoja");
-  return (await r.text()).trim().replace(/^"|"$/g, "").replace(/""/g, '"').trim();
+  if (!r.ok) throw new Error("Google respondió " + r.status + " al leer la hoja. Revisá que la planilla esté compartida como 'Cualquier persona con el enlace' (Lector) y que el SHEET_ID sea correcto");
+  const crudo = (await r.text()).trim();
+  if (/^<(!doctype|html)/i.test(crudo)) {
+    throw new Error("Google devolvió una página en vez de datos: la planilla no está compartida públicamente, la pestaña no se llama '" + HOJA + "' o el SHEET_ID no es de una planilla de Google Sheets");
+  }
+  return crudo.replace(/^"|"$/g, "").replace(/""/g, '"').trim();
 }
 
 // Acepta un link https a una imagen o un link para compartir de Drive; si no, usa el ícono por defecto
@@ -48,7 +52,7 @@ async function obtenerConfig() {
   const titulos = {};
   modos.forEach((m, i) => { titulos[m] = textos[i].slice(0, 80) || TITULOS[m]; });
   const m = b1.match(/https:\/\/script\.google\.com\/[^",\s]+/);
-  if (!m) throw new Error("No se encontró el enlace en la celda B1");
+  if (!m) throw new Error("La celda B1 no tiene una URL de Apps Script (tiene: '" + b1.slice(0, 80) + "')");
   cache = {
     url: m[0],
     icono: normalizarIcono(b2),
@@ -122,7 +126,9 @@ module.exports = async (req, res) => {
   try {
     config = await obtenerConfig();
   } catch (err) {
-    return res.status(500).send("No se pudo obtener el enlace del sistema");
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(500).send("No se pudo obtener el enlace del sistema.\n\nMotivo: " + err.message);
   }
   const base = config.url;
 
