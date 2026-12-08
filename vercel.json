@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/:modo(admin|escaner)", "destination": "/api/go?modo=:modo" },
+    { "source": "/:modo(admin|escaner)/:viejo", "destination": "/api/go?modo=:modo" },
+    { "source": "/:modo(pase|grupo)/:token", "destination": "/api/go?modo=:modo&token=:token" },
+    { "source": "/:modo(pase|grupo)/:token/:viejo", "destination": "/api/go?modo=:modo&token=:token" }
+  ]
+}
