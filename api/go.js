@@ -3,7 +3,7 @@
 //   /escaner            -> ?escaner=true
 //   /pase/{token}       -> ?pase={token}      (con ?ver=1 solo se mira, sin registrar ingreso)
 //   /grupo/{token}      -> ?grupo={token}
-//   /egresados/{curso}  -> ?egresados=&curso={curso}   (con ?evento=CODIGO si hay varias fiestas)
+//   /egresados/{evento} -> ?egresados={evento}   (el curso se elige en la pantalla)
 // Los links viejos con un segmento de más (/admin/{lic}, /pase/{token}/{lic}) siguen funcionando.
 // Diagnóstico: agregá ?debug=1 a cualquier link (ej. /admin?debug=1) para ver qué URL se está usando.
 
@@ -122,7 +122,7 @@ module.exports = async (req, res) => {
 
   const esPase = modo === "pase" || modo === "grupo";
   if (esPase && !token) return res.status(400).send("Falta el código del pase");
-  if (modo === "egresados" && !token) return res.status(400).send("Falta el curso (ejemplo: /egresados/5A)");
+  if (modo === "egresados" && !token) return res.status(400).send("Falta el código del evento (/egresados/CODIGO)");
 
   let config;
   try {
@@ -136,10 +136,7 @@ module.exports = async (req, res) => {
 
   let destino = esPase ? `${base}?${modo}=${encodeURIComponent(token)}` : `${base}?${modo}=true`;
   if (modo === "pase" && req.query.ver) destino += "&ver=1";
-  if (modo === "egresados") {   // en esta ruta, "token" es el curso
-    const evento = String(req.query.evento || "").trim();
-    destino = `${base}?egresados=${encodeURIComponent(evento)}&curso=${encodeURIComponent(token)}`;
-  }
+  if (modo === "egresados") destino = `${base}?egresados=${encodeURIComponent(token)}`;   // acá "token" es el código del evento
 
   if (req.query.debug) return paginaDebug(res, config, destino);
 
