@@ -1,21 +1,22 @@
 // CHRONOS — sistema único: sin licencias. Muestra el Apps Script dentro de un iframe con link fijo.
-//   /admin            -> ?admin=true
-//   /escaner          -> ?escaner=true
-//   /pase/{token}     -> ?pase={token}      (con ?ver=1 solo se mira, sin registrar ingreso)
-//   /grupo/{token}    -> ?grupo={token}
+//   /admin              -> ?admin=true
+//   /escaner            -> ?escaner=true
+//   /pase/{token}       -> ?pase={token}      (con ?ver=1 solo se mira, sin registrar ingreso)
+//   /grupo/{token}      -> ?grupo={token}
+//   /egresados/{curso}  -> ?egresados=&curso={curso}   (con ?evento=CODIGO si hay varias fiestas)
 // Los links viejos con un segmento de más (/admin/{lic}, /pase/{token}/{lic}) siguen funcionando.
 // Diagnóstico: agregá ?debug=1 a cualquier link (ej. /admin?debug=1) para ver qué URL se está usando.
 
 // Hoja "Link":  B1 = URL del Apps Script (termina en /exec)  ·  B2 = favicon (opcional)
-// Títulos de pestaña (opcionales):  B3 = pase  ·  B4 = pase grupal  ·  B5 = administración  ·  B6 = puerta
+// Títulos de pestaña (opcionales):  B3 = pase  ·  B4 = pase grupal  ·  B5 = administración  ·  B6 = puerta  ·  B10 = egresados
 // La variable de entorno APPS_SCRIPT_URL, si está cargada, tiene prioridad sobre B1.
 const SHEET_ID = "13_8cDCsEH9KxYBGxD-xry_ejXEt1Ez6-iqRxlCJYn80";
 const HOJA = "Link";
 const FAVICON_DEFECTO = "https://cdn-icons-png.flaticon.com/128/7436/7436980.png";
 
 // Se usan si la celda está vacía
-const TITULOS = { pase: "Pase", grupo: "Pase grupal", admin: "Chronos · Administración", escaner: "Chronos · Puerta" };
-const CELDAS_TITULOS = { pase: "B3", grupo: "B4", admin: "B5", escaner: "B6" };
+const TITULOS = { pase: "Pase", grupo: "Pase grupal", admin: "Chronos · Administración", escaner: "Chronos · Puerta", egresados: "Chronos · Egresados" };
+const CELDAS_TITULOS = { pase: "B3", grupo: "B4", admin: "B5", escaner: "B6", egresados: "B10" };
 
 let cache = { url: "", icono: "", titulos: {}, fuente: "", t: 0 };
 
@@ -121,6 +122,7 @@ module.exports = async (req, res) => {
 
   const esPase = modo === "pase" || modo === "grupo";
   if (esPase && !token) return res.status(400).send("Falta el código del pase");
+  if (modo === "egresados" && !token) return res.status(400).send("Falta el curso (ejemplo: /egresados/5A)");
 
   let config;
   try {
@@ -134,6 +136,10 @@ module.exports = async (req, res) => {
 
   let destino = esPase ? `${base}?${modo}=${encodeURIComponent(token)}` : `${base}?${modo}=true`;
   if (modo === "pase" && req.query.ver) destino += "&ver=1";
+  if (modo === "egresados") {   // en esta ruta, "token" es el curso
+    const evento = String(req.query.evento || "").trim();
+    destino = `${base}?egresados=${encodeURIComponent(evento)}&curso=${encodeURIComponent(token)}`;
+  }
 
   if (req.query.debug) return paginaDebug(res, config, destino);
 
