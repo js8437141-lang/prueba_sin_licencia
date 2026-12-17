@@ -269,6 +269,8 @@ function emgIniciar() {
     emgMapas();
   }
   pasivoOff = false; emgVencer(); emgPintar(); emgPantalla();
+  if (!emgSyncTimer) emgSyncTimer = setInterval(function () { if (Auth.tok && EMG.cola.length && enLinea() && !emgSinc) emgSincronizar(true); }, 15000);
+  if (EMG.cola.length && enLinea()) setTimeout(function () { if (!emgSinc && EMG.cola.length) emgSincronizar(true); }, 1500);
   if (!enLinea()) emgAuto();
   if (EMG.activo) { if (!emgTimers.length) emgEncender(false); } else emgPasivo();
   camIniciar();
@@ -322,7 +324,7 @@ function emgAuto() {
   emgAvisar();
 }
 /* Si la emergencia fue AUTOMÁTICA y el servidor vuelve a responder (y no hay ingresos pendientes), vuelve sola al modo normal. */
-let emgVolviendo = false;
+let emgVolviendo = false, emgErr = "", emgSyncTimer = null;
 function emgVolver() {
   if (!EMG.activo || !EMG.auto || emgVolviendo || !enLinea() || EMG.cola.length || emgSinc || !Auth.tok) return;
   emgVolviendo = true;
@@ -343,7 +345,7 @@ function emgLatido(activo) {
   if (!enLinea() || !Auth.tok) return;
   api("emergenciaLatido", Auth.tok, { activo: activo === false ? false : EMG.activo, pend: EMG.cola.length }).catch(function () {});
 }
-window.addEventListener("online", function () { emgAvisar(); emgLatido(); emgPintar(); if (EMG.activo && EMG.cola.length) emgSincronizar(true); });
+window.addEventListener("online", function () { emgAvisar(); emgLatido(); emgPintar(); if (EMG.cola.length) emgSincronizar(true); });
 window.addEventListener("offline", function () { emgAuto(); emgPintar(); });
 window.addEventListener("beforeunload", function (e) { if (EMG.activo || EMG.cola.length) { e.preventDefault(); e.returnValue = ""; } });
 
@@ -356,6 +358,7 @@ function emgPintar() {
   $("#ayuda").textContent = EMG.pk
     ? "✔ Puerta lista para funcionar sin conexión (" + n + " códigos cifrados · preparada hace " + Math.max(0, Math.round((Date.now() - EMG.pk.gen) / 60000)) + " min)."
     : (on ? "Preparando la puerta…" : "Puerta SIN preparar: se necesita internet una vez para descargar los códigos.");
+  if (EMG.cola.length && emgErr) $("#ayuda").textContent += " ⚠ No se pudo sincronizar: " + emgErr;
   const sb = $("#b-sync"); sb.textContent = "Sincronizar (" + EMG.cola.length + ")"; sb.disabled = !EMG.cola.length || emgSinc;
   $("#b-prep").disabled = emgPrep;
 }
@@ -388,6 +391,7 @@ function emgSincronizar(silencio) {
       if (x.estado !== "err") hechos[x.id] = true;
       if (x.estado === "conflicto" || x.estado === "nf" || x.estado === "cerrado") conf.push(x);
     });
+    emgErr = "";
     EMG.cola = EMG.cola.filter(function (it) { return !hechos[it.id]; });
     emgGuardar();
     if (conf.length) {
@@ -398,7 +402,7 @@ function emgSincronizar(silencio) {
     }
     if (!silencio || r.resumen.ok) toast("Sincronizado: " + (r.resumen.ok || 0) + " registrados" + (r.resumen.dup ? ", " + r.resumen.dup + " repetidos" : "") + (EMG.cola.length ? ", " + EMG.cola.length + " pendientes" : "") + ".");
     emgLatido();
-  }).catch(function (x) { if (!silencio) toast(esErrNegocio(x) ? x.message : "No hay conexión estable. Los ingresos siguen guardados en el celular."); else if (esErrNegocio(x)) falla(x, true); })
+  }).catch(function (x) { emgErr = x.message === "__tiempo__" ? "el servidor tardó demasiado" : String(x.message || x); if (!silencio) toast(esErrNegocio(x) ? x.message : "No hay conexión estable. Los ingresos siguen guardados en el celular."); else if (esErrNegocio(x)) falla(x, true); })
     .then(function () { emgSinc = false; emgPintar(); if (EMG.cola.length && enLinea()) setTimeout(function () { if (!emgSinc && EMG.cola.length) emgSincronizar(true); }, 4000); });
 }
 $("#b-sync").addEventListener("click", function () { emgSincronizar(false); });
@@ -435,6 +439,7 @@ function decidirLocal(i, j, k, h) {
   if (c !== "ok" && c !== "sal") return Promise.resolve(respLocal(false, MOTIVOS[c] || "No habilitado"));
   EMG.cola.push({ id: uid(), ev: e.id, h: h, k: k, t: emgAhora() });
   emgMarcarLocal(i, j); emgGuardar(); emgPintar();
+  if (enLinea()) setTimeout(function () { if (!emgSinc && EMG.cola.length) emgSincronizar(true); }, 2500);
   return Promise.resolve(respLocal(true, "", { tipo: c === "sal" ? "salida" : "ingreso", nombre: "Modo sin conexión", categoria: (c === "sal" ? "Salida" : "Autorizado") + " · se sincroniza al volver la red", mesa: x[4], mesas: !!x[4], menor: !!x[3] }));
 }
 function validarLocal(cod) {
