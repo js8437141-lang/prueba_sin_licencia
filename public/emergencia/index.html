@@ -251,7 +251,7 @@ const MOTIVOS = { dis: "Pase deshabilitado", aut: "Falta autorización", ina: "E
 const enLinea = function () { return navigator.onLine; };
 
 function emgGuardar() {
-  try { localStorage.setItem(EMG_KEY, JSON.stringify({ activo: EMG.activo, pk: EMG.pk, cola: EMG.cola, quien: Auth.email, skew: EMG.skew, off: EMG.off })); }
+  try { localStorage.setItem(EMG_KEY, JSON.stringify({ activo: EMG.activo, auto: !!EMG.auto, pk: EMG.pk, cola: EMG.cola, quien: Auth.email, skew: EMG.skew, off: EMG.off })); }
   catch (e) { toast("No se pudo guardar en el celular (almacenamiento lleno)."); }
 }
 function emgBorrarTodo() { EMG = { activo: false, pk: null, cola: [], quien: "", skew: 0, off: 0 }; MAPQ = new Map(); MAPD = new Map(); ls(EMG_KEY, null); }
@@ -265,7 +265,7 @@ function emgIniciar() {
   let g = null; try { g = JSON.parse(ls(EMG_KEY) || "null"); } catch (e) {}
   if (g) {
     if (g.quien && g.quien !== Auth.email) { g.pk = null; toast("Había ingresos pendientes de otro operador: se sincronizan con tu usuario."); }
-    EMG = { activo: !!g.activo, pk: g.pk || null, cola: g.cola || [], quien: Auth.email, skew: g.skew || 0, off: g.off || 0 };
+    EMG = { activo: !!g.activo, auto: !!g.auto, pk: g.pk || null, cola: g.cola || [], quien: Auth.email, skew: g.skew || 0, off: g.off || 0 };
     emgMapas();
   }
   pasivoOff = false; emgVencer(); emgPintar(); emgPantalla();
@@ -295,7 +295,7 @@ document.addEventListener("visibilitychange", function () { if (!document.hidden
 $("#emg-act").addEventListener("click", function () {
   if (EMG.activo) { toast("La emergencia está activa. Para terminar usá «Cerrar turno»."); return; }
   if (!confirm("Se activa el modo emergencia:\n• Si el servidor tarda más de 4 s o falla, se valida con los códigos guardados en este celular.\n• Se avisa al administrador.\n\n¿Activar?")) return;
-  EMG.activo = true; emgGuardar();
+  EMG.activo = true; EMG.auto = false; emgGuardar();
   api("emergenciaRegistrar", Auth.tok, "activar", "").catch(function () {});
   emgEncender(true);
 });
@@ -305,6 +305,7 @@ function emgEncender(preparar) {
   emgLatido(); emgTimers.push(setInterval(emgLatido, 20000));
   emgTimers.push(setInterval(function () { if (EMG.cola.length && enLinea() && !emgSinc) emgSincronizar(true); }, 15000));
   emgTimers.push(setInterval(function () {
+    emgVolver();
     emgVencer();
     if (enLinea() && !EMG.cola.length && !emgPrep && !emgSinc && $("#v-res").classList.contains("hide") && (!EMG.pk || Date.now() - EMG.pk.gen > 150000)) emgPreparar(true);
     emgPintar();
@@ -315,10 +316,23 @@ function emgEncender(preparar) {
 /* Activación AUTOMÁTICA: si se cae internet (y la puerta está preparada) se pasa sola a modo emergencia. */
 function emgAuto() {
   if (EMG.activo || !EMG.pk) return;
-  EMG.activo = true; emgGuardar(); ls("chronos_emg_aviso", "1");
+  EMG.activo = true; EMG.auto = true; emgGuardar(); ls("chronos_emg_aviso", "1");
   emgEncender(false);
   toast("🚨 Sin conexión: modo emergencia activado automáticamente.");
   emgAvisar();
+}
+/* Si la emergencia fue AUTOMÁTICA y el servidor vuelve a responder (y no hay ingresos pendientes), vuelve sola al modo normal. */
+let emgVolviendo = false;
+function emgVolver() {
+  if (!EMG.activo || !EMG.auto || emgVolviendo || !enLinea() || EMG.cola.length || emgSinc || !Auth.tok) return;
+  emgVolviendo = true;
+  conTimeout(api("accesoSesion", Auth.tok), 5000).then(function () {
+    EMG.activo = false; EMG.auto = false; emgGuardar();
+    emgTimers.forEach(clearInterval); emgTimers = [];
+    emgLatido(false); emgPintar(); emgPasivo();
+    toast("✔ Conexión recuperada: volvió al modo normal.");
+  }).catch(function (x) { if (esErrNegocio(x)) falla(x, true); })
+    .then(function () { emgVolviendo = false; });
 }
 /* Avisa al administrador apenas haya red (si la activación fue sin conexión). */
 function emgAvisar() {
