@@ -67,10 +67,11 @@ label{display:block;font-size:14px;opacity:.8;margin:12px 0 6px}
 <div id="v-cfg" class="hide">
   <div class="bloque">
     <h1>Configuración</h1>
-    <p class="nota">Pegá la URL de tu aplicación web de Apps Script (termina en <b>/exec</b>). Se guarda una sola vez en este celular.</p>
-    <label for="cfg-url">URL de Apps Script</label>
-    <input id="cfg-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+    <p class="nota">Pegá la URL del servidor: la de Apps Script (termina en <b>/exec</b>) o la de Vercel con su ruta completa (por ejemplo <b>https://tu-app.vercel.app/parametro/</b>). Se guarda en este celular.</p>
+    <label for="cfg-url">URL del servidor (Apps Script o Vercel)</label>
+    <input id="cfg-url" type="url" placeholder="https://tu-app.vercel.app/parametro/" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="full" id="cfg-ok" style="margin-top:14px">Guardar</button>
+    <button class="sec full hide" id="cfg-cancel" type="button" style="margin-top:10px">Cancelar</button>
   </div>
 </div>
 
@@ -86,6 +87,7 @@ label{display:block;font-size:14px;opacity:.8;margin:12px 0 6px}
       <div id="lg-err" class="err hide"></div>
       <button class="full" id="lg-ok" type="submit" style="margin-top:14px">Enviar código</button>
       <button class="sec full" id="lg-tengo" type="button" style="margin-top:10px">Ya tengo un código de acceso</button>
+      <button class="sec full mini" id="lg-cfg" type="button" style="margin-top:10px">Cambiar URL del servidor</button>
     </form>
   </div>
 </div>
@@ -191,10 +193,24 @@ function pantallaLogin() {
 let paso2 = false;
 function pasoCodigo(t) { paso2 = true; $("#lg-p1").classList.add("hide"); $("#lg-p2").classList.remove("hide"); $("#lg-ok").textContent = "Entrar"; $("#lg-tengo").classList.add("hide"); $("#lg-cod-t").textContent = t; $("#lg-cod").value = ""; $("#lg-cod").focus(); }
 function errLogin(t) { const e = $("#lg-err"); e.textContent = t; e.classList.toggle("hide", !t); }
+/* Acepta Apps Script (.../exec) o cualquier URL https, p. ej. Vercel con su ruta: https://app.vercel.app/parametro/ (se respeta tal cual, con su "/" final). */
+function normalizarUrl(t) {
+  t = String(t || "").trim(); if (!t) return "";
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = "https://" + t;
+  let u; try { u = new URL(t); } catch (e) { return ""; }
+  const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+  if (u.protocol !== "https:" && !(local && u.protocol === "http:")) return "";
+  if (!u.hostname || (u.hostname.indexOf(".") < 0 && !local)) return "";
+  return t;
+}
 $("#cfg-ok").addEventListener("click", function () {
-  const u = $("#cfg-url").value.trim();
-  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) { toast("La URL debe terminar en /exec."); return; }
-  ls("chronos_api", u); arrancar();
+  const u = normalizarUrl($("#cfg-url").value);
+  if (!u) { toast("Pegá una URL https válida (Apps Script o Vercel con su ruta)."); return; }
+  ls("chronos_api", u); idbGuardarCfg(); arrancar();
+});
+$("#cfg-cancel").addEventListener("click", function () { $("#cfg-cancel").classList.add("hide"); arrancar(); });
+$("#lg-cfg").addEventListener("click", function () {
+  $("#cfg-url").value = apiUrl(); $("#cfg-cancel").classList.remove("hide"); mostrar("v-cfg");
 });
 $("#lg-atras").addEventListener("click", function () { paso2 = false; pantallaLogin(); });
 $("#lg-tengo").addEventListener("click", function () {
@@ -227,6 +243,79 @@ let MAPQ = new Map(), MAPD = new Map(), emgSinc = false, emgPrep = false, emgTim
 let camStream = null, camTimer = null, camDet = null, camUlt = "", camUltT = 0;
 let emgFichas = [], emgDniActual = "", pasivoTimer = null, pasivoOff = false, wl = null;
 
+/* ---------- Respaldo para sincronizar con la app CERRADA ----------
+   La cola y la sesión se copian a IndexedDB (el service worker no puede leer localStorage).
+   Con "Background Sync" el navegador despierta al service worker apenas hay red y este envía los ingresos pendientes. */
+const IDB_N = "chronos-puerta", IDB_S = "kv";
+function idbAbrir() {
+  return new Promise(function (ok, ko) {
+    if (!window.indexedDB) { ko(new Error("sin indexedDB")); return; }
+    const r = indexedDB.open(IDB_N, 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore(IDB_S); };
+    r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ko(r.error); };
+  });
+}
+function idbPedirSync() {
+  if (!EMG.cola.length || !("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.ready.then(function (reg) { if (reg.sync) return reg.sync.register("chronos-sync"); }).catch(function () {});
+}
+function idbGuardarCfg() {
+  return idbAbrir().then(function (db) {
+    return new Promise(function (ok) {
+      const tx = db.transaction(IDB_S, "readwrite");
+      if (Auth.tok && apiUrl()) tx.objectStore(IDB_S).put({ api: apiUrl(), tok: Auth.tok }, "cfg");
+      tx.oncomplete = ok; tx.onerror = ok; tx.onabort = ok;
+    });
+  }).catch(function () {});
+}
+function idbEspejo() {   // copia sesión + cola (sin lo que el service worker ya envió) y pide la sincronización en segundo plano
+  return idbAbrir().then(function (db) {
+    return new Promise(function (ok) {
+      const tx = db.transaction(IDB_S, "readwrite"), s = tx.objectStore(IDB_S);
+      if (Auth.tok && apiUrl()) s.put({ api: apiUrl(), tok: Auth.tok }, "cfg");
+      s.get("hechos").onsuccess = function (e) {
+        const h = {}; (e.target.result || []).forEach(function (i) { h[i] = 1; });
+        s.put(EMG.cola.filter(function (it) { return !h[it.id]; }), "cola");
+      };
+      tx.oncomplete = ok; tx.onerror = ok; tx.onabort = ok;
+    });
+  }).then(idbPedirSync).catch(function () {});
+}
+function idbLimpiar(conSesion) {
+  return idbAbrir().then(function (db) {
+    return new Promise(function (ok) {
+      const tx = db.transaction(IDB_S, "readwrite"), s = tx.objectStore(IDB_S);
+      s.delete("cola"); s.delete("hechos"); s.delete("conf"); if (conSesion) s.delete("cfg");
+      tx.oncomplete = ok; tx.onerror = ok; tx.onabort = ok;
+    });
+  }).catch(function () {});
+}
+/* Trae lo que el service worker sincronizó mientras la app estaba cerrada: lo saca de la cola local y muestra conflictos. */
+function emgReconciliar() {
+  return idbAbrir().then(function (db) {
+    return new Promise(function (ok) {
+      const tx = db.transaction(IDB_S, "readwrite"), s = tx.objectStore(IDB_S); let h = [], c = [];
+      s.get("hechos").onsuccess = function (e) { h = e.target.result || []; };
+      s.get("conf").onsuccess = function (e) { c = e.target.result || []; if (c.length) s.delete("conf"); };
+      tx.oncomplete = function () { ok({ h: h, c: c }); }; tx.onerror = tx.onabort = function () { ok({ h: [], c: [] }); };
+    });
+  }).then(function (r) {
+    if (r.h.length) {
+      const m = {}; r.h.forEach(function (i) { m[i] = 1; });
+      const antes = EMG.cola.length; EMG.cola = EMG.cola.filter(function (it) { return !m[it.id]; });
+      if (EMG.cola.length !== antes) { emgGuardar(); emgPintar(); }
+    }
+    if (r.c.length) emgMostrarConf(r.c);
+  }).catch(function () {});
+}
+function emgMostrarConf(conf) {
+  const c = $("#conf");
+  c.innerHTML = "<b>" + conf.length + " ingreso(s) con conflicto</b> (ya estaban registrados u otro motivo). Avisá al coordinador:<ul>" +
+    conf.map(function (x) { return "<li>" + esc(x.iniciales || "Sin identificar") + " · " + esc(x.motivo) + (x.hora ? " · ingresó " + esc(fHora(x.hora)) : "") + "</li>"; }).join("") + "</ul>";
+  c.classList.remove("hide");
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.tipo === "chronos-hechos") emgReconciliar(); });
+
 function conTimeout(p, ms) {
   return new Promise(function (ok, ko) {
     const t = setTimeout(function () { ko(new Error("__tiempo__")); }, ms);
@@ -253,8 +342,9 @@ const enLinea = function () { return navigator.onLine; };
 function emgGuardar() {
   try { localStorage.setItem(EMG_KEY, JSON.stringify({ activo: EMG.activo, auto: !!EMG.auto, pk: EMG.pk, cola: EMG.cola, quien: Auth.email, skew: EMG.skew, off: EMG.off })); }
   catch (e) { toast("No se pudo guardar en el celular (almacenamiento lleno)."); }
+  idbEspejo();
 }
-function emgBorrarTodo() { EMG = { activo: false, pk: null, cola: [], quien: "", skew: 0, off: 0 }; MAPQ = new Map(); MAPD = new Map(); ls(EMG_KEY, null); }
+function emgBorrarTodo() { EMG = { activo: false, pk: null, cola: [], quien: "", skew: 0, off: 0 }; MAPQ = new Map(); MAPD = new Map(); ls(EMG_KEY, null); idbLimpiar(false); }
 function emgMapas() {
   MAPQ = new Map(); MAPD = new Map(); if (!EMG.pk) return;
   EMG.pk.eventos.forEach(function (e, i) { e.it.forEach(function (x, j) { MAPQ.set(i + "|" + x[0], j); if (x[1]) MAPD.set(i + "|" + x[1], j); }); });
@@ -268,6 +358,7 @@ function emgIniciar() {
     EMG = { activo: !!g.activo, auto: !!g.auto, pk: g.pk || null, cola: g.cola || [], quien: Auth.email, skew: g.skew || 0, off: g.off || 0 };
     emgMapas();
   }
+  emgReconciliar().then(function () { if (EMG.cola.length) idbEspejo(); else idbGuardarCfg(); });
   pasivoOff = false; emgVencer(); emgPintar(); emgPantalla();
   if (!emgSyncTimer) emgSyncTimer = setInterval(function () { if (Auth.tok && EMG.cola.length && enLinea() && !emgSinc) emgSincronizar(true); }, 15000);
   if (EMG.cola.length && enLinea()) setTimeout(function () { if (!emgSinc && EMG.cola.length) emgSincronizar(true); }, 1500);
@@ -292,7 +383,7 @@ function emgPasivo() {
 function emgPantalla() {
   try { if (!("wakeLock" in navigator) || wl) return; navigator.wakeLock.request("screen").then(function (l) { wl = l; l.addEventListener("release", function () { wl = null; }); }).catch(function () {}); } catch (e) {}
 }
-document.addEventListener("visibilitychange", function () { if (!document.hidden) emgPantalla(); });
+document.addEventListener("visibilitychange", function () { if (!document.hidden) { emgPantalla(); if (Auth.tok) emgReconciliar(); } });
 
 $("#emg-act").addEventListener("click", function () {
   if (EMG.activo) { toast("La emergencia está activa. Para terminar usá «Cerrar turno»."); return; }
@@ -394,12 +485,7 @@ function emgSincronizar(silencio) {
     emgErr = "";
     EMG.cola = EMG.cola.filter(function (it) { return !hechos[it.id]; });
     emgGuardar();
-    if (conf.length) {
-      const c = $("#conf");
-      c.innerHTML = "<b>" + conf.length + " ingreso(s) con conflicto</b> (ya estaban registrados u otro motivo). Avisá al coordinador:<ul>" +
-        conf.map(function (x) { return "<li>" + esc(x.iniciales || "Sin identificar") + " · " + esc(x.motivo) + (x.hora ? " · ingresó " + esc(fHora(x.hora)) : "") + "</li>"; }).join("") + "</ul>";
-      c.classList.remove("hide");
-    }
+    if (conf.length) emgMostrarConf(conf);
     if (!silencio || r.resumen.ok) toast("Sincronizado: " + (r.resumen.ok || 0) + " registrados" + (r.resumen.dup ? ", " + r.resumen.dup + " repetidos" : "") + (EMG.cola.length ? ", " + EMG.cola.length + " pendientes" : "") + ".");
     emgLatido();
   }).catch(function (x) { emgErr = x.message === "__tiempo__" ? "el servidor tardó demasiado" : String(x.message || x); if (!silencio) toast(esErrNegocio(x) ? x.message : "No hay conexión estable. Los ingresos siguen guardados en el celular."); else if (esErrNegocio(x)) falla(x, true); })
@@ -420,7 +506,7 @@ $("#b-cerrar").addEventListener("click", function () {
 $("#salir").addEventListener("click", function () {
   if (EMG.cola.length) { toast("Hay " + EMG.cola.length + " ingresos sin sincronizar. Sincronizá antes de salir."); return; }
   if (!confirm("¿Salir? Se borran los datos guardados en este celular y para volver a ingresar hará falta internet.")) return;
-  camDetener(); emgTimers.forEach(clearInterval); emgTimers = []; pasivoOff = true; emgBorrarTodo(); ls("chronos_pwa_ses", null); Auth = { tok: "", rol: "", nombre: "", email: "" }; pantallaLogin();
+  camDetener(); emgTimers.forEach(clearInterval); emgTimers = []; pasivoOff = true; emgBorrarTodo(); idbLimpiar(true); ls("chronos_pwa_ses", null); Auth = { tok: "", rol: "", nombre: "", email: "" }; pantallaLogin();
 });
 
 /* ---------- Validación con respaldo ---------- */
