@@ -1,6 +1,6 @@
 // Service worker de Chronos · Puerta: deja la app guardada en el celular para que abra SIN internet.
 // Si cambiás index.html, subí la nueva versión y cambiá este número para que los celulares se actualicen.
-const VERSION = "chronos-puerta-v1";
+const VERSION = "chronos-puerta-v2";
 const ARCHIVOS = ["./", "./index.html", "./manifest.json", "./jsQR.js", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
