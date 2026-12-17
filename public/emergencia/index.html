@@ -269,7 +269,8 @@ function emgIniciar() {
     emgMapas();
   }
   pasivoOff = false; emgVencer(); emgPintar(); emgPantalla();
-  if (EMG.activo) emgEncender(false); else emgPasivo();
+  if (!enLinea()) emgAuto();
+  if (EMG.activo) { if (!emgTimers.length) emgEncender(false); } else emgPasivo();
   camIniciar();
 }
 function emgVencer() {
@@ -311,12 +312,25 @@ function emgEncender(preparar) {
   if ((preparar || !EMG.pk) && enLinea()) emgPreparar(!preparar);
   if (!EMG.pk && !enLinea()) toast("Sin conexión y sin la puerta preparada: solo se puede validar cuando vuelva la red. Consultá al coordinador por radio.");
 }
+/* Activación AUTOMÁTICA: si se cae internet (y la puerta está preparada) se pasa sola a modo emergencia. */
+function emgAuto() {
+  if (EMG.activo || !EMG.pk) return;
+  EMG.activo = true; emgGuardar(); ls("chronos_emg_aviso", "1");
+  emgEncender(false);
+  toast("🚨 Sin conexión: modo emergencia activado automáticamente.");
+  emgAvisar();
+}
+/* Avisa al administrador apenas haya red (si la activación fue sin conexión). */
+function emgAvisar() {
+  if (!ls("chronos_emg_aviso") || !enLinea() || !Auth.tok) return;
+  api("emergenciaRegistrar", Auth.tok, "activar", "Activación automática (sin conexión)").then(function () { ls("chronos_emg_aviso", null); }).catch(function () {});
+}
 function emgLatido(activo) {
   if (!enLinea() || !Auth.tok) return;
   api("emergenciaLatido", Auth.tok, { activo: activo === false ? false : EMG.activo, pend: EMG.cola.length }).catch(function () {});
 }
-window.addEventListener("online", function () { emgLatido(); emgPintar(); if (EMG.activo && EMG.cola.length) emgSincronizar(true); });
-window.addEventListener("offline", emgPintar);
+window.addEventListener("online", function () { emgAvisar(); emgLatido(); emgPintar(); if (EMG.activo && EMG.cola.length) emgSincronizar(true); });
+window.addEventListener("offline", function () { emgAuto(); emgPintar(); });
 window.addEventListener("beforeunload", function (e) { if (EMG.activo || EMG.cola.length) { e.preventDefault(); e.returnValue = ""; } });
 
 function emgPintar() {
@@ -393,10 +407,11 @@ $("#salir").addEventListener("click", function () {
 
 /* ---------- Validación con respaldo ---------- */
 function validarSeg(cod) {
-  if (!EMG.activo) return api("escanerValidar", Auth.tok, cod);
-  if (!enLinea()) return validarLocal(cod);
-  return conTimeout(api("escanerValidar", Auth.tok, cod), EMG_LIMITE_MS).catch(function (x) {
+  if (!enLinea()) { emgAuto(); return validarLocal(cod); }   // sin red: entra solo en emergencia
+  return conTimeout(api("escanerValidar", Auth.tok, cod), EMG.activo ? EMG_LIMITE_MS : 8000).catch(function (x) {
     if (esErrNegocio(x) || /^No se ley/.test(x.message)) throw x;
+    if (!EMG.pk && !EMG.activo) throw x;   // no hay paquete guardado: no se puede validar sin servidor
+    emgAuto();
     return validarLocal(cod);
   });
 }
@@ -526,8 +541,8 @@ $("#dni-buscar").addEventListener("click", function () {
   if (d.length < 5) { toast("Ingresá el DNI completo."); return; }
   b.disabled = true; emgDniActual = d; $("#fichas").innerHTML = "";
   const p = enLinea()
-    ? conTimeout(api("emergenciaBuscarDni", Auth.tok, d), EMG_LIMITE_MS).catch(function (x) { if (esErrNegocio(x)) throw x; return buscarDniLocal(d); })
-    : buscarDniLocal(d);
+    ? conTimeout(api("emergenciaBuscarDni", Auth.tok, d), EMG_LIMITE_MS).catch(function (x) { if (esErrNegocio(x)) throw x; emgAuto(); return buscarDniLocal(d); })
+    : (emgAuto(), buscarDniLocal(d));
   p.then(pintarFichas).catch(function (x) { toast(x.message === "__tiempo__" ? "Sin respuesta." : x.message); falla(x, true); }).then(function () { b.disabled = false; });
 });
 function pintarFichas(r) {
@@ -551,6 +566,7 @@ $("#fichas").addEventListener("click", function (e) {
   if (f.local) p = decidirLocal(f.i, f.j, "dni", f.h);
   else p = conTimeout(api("emergenciaMarcarIngreso", Auth.tok, f.ticket), EMG_LIMITE_MS).catch(function (x) {
     if (esErrNegocio(x)) throw x;
+    emgAuto();
     return buscarDniLocal(emgDniActual).then(function (r2) {
       const l = r2.fichas[0]; if (!l) throw new Error("Sin conexión y sin la puerta preparada.");
       return decidirLocal(l.i, l.j, "dni", l.h);
