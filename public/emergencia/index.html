@@ -57,6 +57,11 @@ label{display:block;font-size:14px;opacity:.8;margin:12px 0 6px}
 .resultado .mesa{font-size:clamp(44px,15vw,90px);font-weight:800;margin-top:20px;background:rgba(255,255,255,.22);padding:8px 28px;border-radius:22px}
 .resultado button{margin-top:26px;min-width:180px}
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#111;padding:11px 16px;border-radius:12px;z-index:99;max-width:92vw;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.chip.mid{background:rgba(250,204,21,.25);color:#fde68a}
+.qrbox{background:#fff;border-radius:14px;padding:8px;width:min(320px,100%);margin:10px auto}.qrbox svg{width:100%;height:auto;display:block}
+.dev{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}
+.dev .acc{display:flex;gap:6px;flex-shrink:0}
+summary{outline:0}
 .err{background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.5);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px}
 </style>
 </head>
@@ -112,17 +117,44 @@ label{display:block;font-size:14px;opacity:.8;margin:12px 0 6px}
     <div id="conf" class="conf hide"></div>
   </div>
 
-  <!-- Nodo local: puente entre las puertas cuando no hay internet -->
+  <!-- Red local de la puerta: puente entre las puertas cuando no hay internet -->
   <div class="bloque" id="b-nodo">
-    <h2 style="display:flex;align-items:center;gap:8px">Nodo local <span class="chip off" id="nodo-chip">Sin emparejar</span></h2>
+    <h2 style="display:flex;align-items:center;gap:8px">Red local de la puerta <span class="chip off" id="nodo-chip">Sin emparejar</span></h2>
     <p class="nota" id="nodo-txt" style="margin:0"></p>
     <label for="nodo-nom">Nombre de esta puerta</label>
     <input id="nodo-nom" type="text" maxlength="30" placeholder="Ej.: Puerta 2" autocomplete="off">
-    <div id="nodo-sin">
-      <p class="nota">Para emparejar: apuntá la cámara de abajo al QR del panel del administrador, o pegá acá el código que muestra el panel.</p>
-      <input id="nodo-man" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="CHRONOSNODO|https://…|123456|…">
-      <button class="sec full" id="nodo-emp" type="button" style="margin-top:10px">Emparejar</button>
+
+    <!-- Administrador: este celular es el puente y empareja a los demás -->
+    <div id="red-adm" class="hide">
+      <button class="full" id="red-puente" type="button" style="margin-top:12px">Usar este celular como puente</button>
+      <p class="nota" id="red-puente-n">Los celulares de la puerta se enlazan con este, por la Wi-Fi local (aunque no tenga internet), y consultan acá antes de dejar pasar a alguien. Dejá este celular encendido y con la pantalla activa.</p>
+      <div id="red-hub" class="hide">
+        <button class="full" id="red-emp" type="button" style="margin-top:12px">Emparejar un celular</button>
+        <div id="red-lista"></div>
+        <div id="red-conf" class="conf hide"></div>
+        <button class="sec full mini" id="red-dejar" type="button" style="margin-top:10px">Dejar de ser el puente</button>
+      </div>
     </div>
+
+    <!-- Celular de puerta: se empareja leyendo el QR del administrador -->
+    <div id="red-cli" class="hide">
+      <p class="nota">Para emparejar: el administrador toca «Emparejar un celular» en su pantalla. Vos apuntás la cámara de abajo a ese QR y después le mostrás el QR que aparece acá.</p>
+    </div>
+
+    <div id="red-qr-b" class="hide">
+      <p class="nota" id="red-qr-t"></p>
+      <div id="red-qr" class="qrbox"></div>
+      <button class="sec full mini" id="red-qr-x" type="button">Cancelar</button>
+    </div>
+
+    <details id="nodo-pc" style="margin-top:12px">
+      <summary class="nota" style="cursor:pointer">Usar una PC como nodo (opcional)</summary>
+      <div id="nodo-sin">
+        <p class="nota">Apuntá la cámara de abajo al QR del panel de la PC, o pegá acá el código que muestra el panel.</p>
+        <input id="nodo-man" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="CHRONOSNODO|https://…|123456|…">
+        <button class="sec full" id="nodo-emp" type="button" style="margin-top:10px">Emparejar</button>
+      </div>
+    </details>
     <button class="sec full mini hide" id="nodo-quitar" type="button" style="margin-top:10px">Desemparejar</button>
   </div>
 
@@ -158,6 +190,8 @@ label{display:block;font-size:14px;opacity:.8;margin:12px 0 6px}
 
 <div id="v-res" class="resultado cargando hide" role="alert"><h2 id="res-t">Validando…</h2><div class="nom2" id="res-n"></div><div class="sub" id="res-s"></div><div class="mesa hide" id="res-mesa"></div><div class="sub hide" id="res-ext"></div><button id="res-sig">Siguiente</button></div>
 
+<script src="qrgen.js"></script>
+<script src="red-local.js"></script>
 <script>
 /* ============================================================
    CONFIGURACIÓN: podés pegar acá la URL del servidor (Apps Script /exec o Vercel /escaner).
@@ -192,7 +226,7 @@ function api(fn) {
 let Auth = { tok: "", rol: "", nombre: "", email: "" };
 const MODO = "escaner";
 function guardarSesion() { ls("chronos_pwa_ses", JSON.stringify(Auth)); }
-function entrar() { mostrar("v-main"); $("#quien").textContent = (Auth.nombre || Auth.email) + (Auth.rol === "admin" ? " · Administrador" : " · Empleado"); emgIniciar(); nodoIniciar(); }
+function entrar() { mostrar("v-main"); $("#quien").textContent = (Auth.nombre || Auth.email) + (Auth.rol === "admin" ? " · Administrador" : " · Empleado"); redIniciarUI(); emgIniciar(); nodoIniciar(); }
 function arrancar() {
   if (!apiUrl()) { mostrar("v-cfg"); return; }
   let s = null; try { s = JSON.parse(ls("chronos_pwa_ses") || "null"); } catch (e) {}
@@ -304,7 +338,7 @@ function idbLimpiar(conSesion) {
   return idbAbrir().then(function (db) {
     return new Promise(function (ok) {
       const tx = db.transaction(IDB_S, "readwrite"), s = tx.objectStore(IDB_S);
-      s.delete("cola"); s.delete("hechos"); s.delete("conf"); if (conSesion) s.delete("cfg");
+      s.delete("cola"); s.delete("hechos"); s.delete("conf"); if (conSesion) { s.delete("cfg"); s.delete("hub"); }
       tx.oncomplete = ok; tx.onerror = ok; tx.onabort = ok;
     });
   }).catch(function () {});
@@ -363,7 +397,7 @@ function emgGuardar() {
   catch (e) { toast("No se pudo guardar en el celular (almacenamiento lleno)."); }
   idbEspejo();
 }
-function emgBorrarTodo() { EMG = { activo: false, pk: null, cola: [], quien: "", skew: 0, off: 0 }; MAPQ = new Map(); MAPD = new Map(); ls(EMG_KEY, null); idbLimpiar(false); }
+function emgBorrarTodo() { redTurnoNuevo(false); EMG = { activo: false, pk: null, cola: [], quien: "", skew: 0, off: 0 }; MAPQ = new Map(); MAPD = new Map(); ls(EMG_KEY, null); idbLimpiar(false); }
 function emgMapas() {
   MAPQ = new Map(); MAPD = new Map(); if (!EMG.pk) return;
   EMG.pk.eventos.forEach(function (e, i) { e.it.forEach(function (x, j) { MAPQ.set(i + "|" + x[0], j); if (x[1]) MAPD.set(i + "|" + x[1], j); }); });
@@ -529,7 +563,7 @@ $("#b-cerrar").addEventListener("click", function () {
 $("#salir").addEventListener("click", function () {
   if (EMG.cola.length) { toast("Hay " + EMG.cola.length + " ingresos sin sincronizar. Sincronizá antes de salir."); return; }
   if (!confirm("¿Salir? Se borran los datos guardados en este celular y para volver a ingresar hará falta internet.")) return;
-  camDetener(); emgTimers.forEach(clearInterval); emgTimers = []; pasivoOff = true; nodoOlvidar(); emgBorrarTodo(); idbLimpiar(true); ls("chronos_pwa_ses", null); Auth = { tok: "", rol: "", nombre: "", email: "" }; pantallaLogin();
+  camDetener(); emgTimers.forEach(clearInterval); emgTimers = []; pasivoOff = true; redTurnoNuevo(true); nodoOlvidar(); emgBorrarTodo(); idbLimpiar(true); ls("chronos_pwa_ses", null); Auth = { tok: "", rol: "", nombre: "", email: "" }; pantallaLogin();
 });
 
 
@@ -554,10 +588,12 @@ function nodoLlamar(url, cuerpo, ms) {
 }
 function nodoApi(fn, args, ms) {
   if (!NODO) return Promise.reject(new Error("sin nodo"));
+  if (NODO.tipo === "hub") return redHubLocal(fn, args);            // este celular ES el puente: llamada local
+  if (NODO.tipo === "p2p") return redLlamar(fn, args, ms);          // enlace directo con el celular del administrador
   return nodoLlamar(NODO.url, { fn: fn, d: NODO.d, k: NODO.k, args: args || {} }, ms);
 }
 function nodoOlvidar(aviso) {
-  clearInterval(nodoTimer); nodoTimer = null; NODO = null; nodoEstado = "off"; nodoInfo = null; nodoGuardar(); nodoPintar();
+  clearInterval(nodoTimer); nodoTimer = null; if (NODO && NODO.tipo) redCerrarTodo(); NODO = null; nodoEstado = "off"; nodoInfo = null; nodoGuardar(); nodoPintar();
   if (aviso) toast(aviso);
 }
 function nodoPerdio(x) {
@@ -589,22 +625,35 @@ function nodoEmparejar(txt) {
 function nodoIniciar() {
   if (!NODO) nodoLeer();
   const n = $("#nodo-nom"); if (!n.value) n.value = ls(NODO_NOM_KEY) || "";
+  if (NODO && NODO.tipo === "hub") { nodoEstado = "ok"; hubCargar(); }
   if (NODO && !nodoTimer) { nodoTimer = setInterval(nodoSync, 4000); nodoSync(); }
   nodoPintar();
 }
 function nodoPintar() {
   if (!$("#nodo-chip")) return;
-  const c = $("#nodo-chip"), t = $("#nodo-txt");
-  $("#nodo-sin").classList.toggle("hide", !!NODO); $("#nodo-quitar").classList.toggle("hide", !NODO);
-  if (!NODO) { c.className = "chip off"; c.textContent = "Sin emparejar"; t.textContent = "Emparejá este celular con el nodo de la puerta para que, sin internet, todas las puertas compartan quién ya ingresó."; return; }
-  const ing = nodoInfo ? (nodoInfo.eventos || []).reduce(function (a, e) { return a + (e.ing || 0); }, 0) : 0;
+  const c = $("#nodo-chip"), t = $("#nodo-txt"), admin = Auth.rol === "admin";
+  const hub = !!(NODO && NODO.tipo === "hub"), p2p = !!(NODO && NODO.tipo === "p2p");
+  $("#nodo-pc").classList.toggle("hide", !!NODO);
+  $("#nodo-quitar").classList.toggle("hide", !NODO || hub);
+  $("#red-adm").classList.toggle("hide", !admin || (!!NODO && !hub));
+  $("#red-puente").classList.toggle("hide", hub); $("#red-puente-n").classList.toggle("hide", hub); $("#red-hub").classList.toggle("hide", !hub);
+  $("#red-cli").classList.toggle("hide", admin || !!NODO);
+  if (!NODO) { c.className = "chip off"; c.textContent = "Sin emparejar"; t.textContent = admin ? "Activá este celular como puente y emparejá los celulares de la puerta: sin internet, todas las puertas van a compartir quién ya ingresó." : "Emparejá este celular con el administrador para que, sin internet, todas las puertas compartan quién ya ingresó."; return; }
+  const ing = hub ? hubTotales() : (nodoInfo ? (nodoInfo.eventos || []).reduce(function (a, e) { return a + (e.ing || 0); }, 0) : 0);
   const pend = nodoPendientes().length;
-  if (nodoEstado === "ok") { c.className = "chip on"; c.textContent = "Conectado"; t.textContent = (NODO.nodo || "Nodo") + " · " + ing + " ingresos registrados" + (pend ? " · avisando " + pend : "") + "."; }
-  else { c.className = "chip mid"; c.textContent = "Sin contacto"; t.textContent = "No se ve el nodo. Este celular sigue validando solo con sus datos" + (pend ? " (" + pend + " ingresos por avisarle al nodo)" : "") + ". Revisá que estés en la Wi-Fi del nodo."; }
+  if (hub) {
+    const ids = HUB ? Object.keys(HUB.disp).filter(function (id) { return id !== "yo" && !HUB.disp[id].revocado; }) : [], on = ids.filter(redConectado).length;
+    c.className = "chip on"; c.textContent = "Puente activo";
+    t.textContent = on + " de " + ids.length + " celulares conectados · " + ing + " ingresos registrados." + (EMG.pk ? "" : " Falta «Preparar Puerta» en este celular.");
+  } else if (nodoEstado === "ok") { c.className = "chip on"; c.textContent = "Conectado"; t.textContent = (NODO.nodo || "Nodo") + " · " + ing + " ingresos registrados" + (pend ? " · avisando " + pend : "") + "."; }
+  else {
+    c.className = "chip mid"; c.textContent = "Sin contacto";
+    t.textContent = (p2p ? "No hay enlace con el celular del administrador. " : "No se ve el nodo. ") + "Este celular sigue validando solo con sus datos" + (pend ? " (" + pend + " ingresos por avisar)" : "") + "." + (p2p ? " Pedile al administrador que toque «Reconectar» en este celular y leé su QR." : " Revisá que estés en la Wi-Fi del nodo.");
+  }
 }
 $("#nodo-emp").addEventListener("click", function () { const v = $("#nodo-man").value; if (!v.trim()) { toast("Apuntá la cámara al QR del panel o pegá el código."); camIniciar(); return; } nodoEmparejar(v); });
 $("#nodo-nom").addEventListener("change", function () { ls(NODO_NOM_KEY, nodoNombre()); });
-$("#nodo-quitar").addEventListener("click", function () { if (confirm("¿Desemparejar este celular del nodo?")) nodoOlvidar("Celular desemparejado del nodo."); });
+$("#nodo-quitar").addEventListener("click", function () { if (confirm("¿Desemparejar este celular de la red de la puerta?")) nodoOlvidar("Celular desemparejado."); });
 
 /* Ingresos que el nodo todavía no conoce: los hechos sin poder consultarlo y los registrados en el servidor. */
 function nodoPendientes() {
@@ -728,7 +777,7 @@ function decidirLocal(i, j, k, h) {
     const tipo = nr && nr.estado === "ok" ? nr.tipo : (c === "sal" ? "salida" : "ingreso");
     emgGuardar(); emgPintar();
     if (enLinea()) setTimeout(function () { if (!emgSinc && EMG.cola.length) emgSincronizar(true); }, 2500);
-    return respLocal(true, "", { tipo: tipo, nombre: "Modo sin conexión", categoria: (tipo === "salida" ? "Salida" : "Autorizado") + (nr && nr.estado === "ok" ? " · validado con el nodo" : " · se sincroniza al volver la red"), mesa: x[4], mesas: !!x[4], menor: !!x[3] });
+    return respLocal(true, "", { tipo: tipo, nombre: "Modo sin conexión", categoria: (tipo === "salida" ? "Salida" : "Autorizado") + (nr && nr.estado === "ok" ? " · validado en la red local" : " · se sincroniza al volver la red"), mesa: x[4], mesas: !!x[4], menor: !!x[3] });
   });
 }
 function validarLocal(cod) {
@@ -771,6 +820,7 @@ function validarTexto(cod) {
   cod = String(cod || "").trim();
   if (!cod) { toast("Pegá el link o el código del pase."); return; }
   if (/^CHRONOSNODO\|/.test(cod)) { nodoEmparejar(cod); return; }
+  if (/^CHRONOSP2P\|/.test(cod)) { redTexto(cod); return; }
   if (/\/grupo\/|[?&]grupo=/i.test(cod)) { toast("Los pases grupales se abren desde la pantalla de Puerta en línea."); return; }
   resultadoCargando();
   validarSeg(cod).then(mostrarResultado).catch(function (x) { $("#v-res").classList.add("hide"); falla(x); toast(x.message === "__tiempo__" ? "Sin respuesta." : x.message); });
