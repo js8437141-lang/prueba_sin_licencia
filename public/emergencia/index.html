@@ -112,6 +112,20 @@ label{display:block;font-size:14px;opacity:.8;margin:12px 0 6px}
     <div id="conf" class="conf hide"></div>
   </div>
 
+  <!-- Nodo local: puente entre las puertas cuando no hay internet -->
+  <div class="bloque" id="b-nodo">
+    <h2 style="display:flex;align-items:center;gap:8px">Nodo local <span class="chip off" id="nodo-chip">Sin emparejar</span></h2>
+    <p class="nota" id="nodo-txt" style="margin:0"></p>
+    <label for="nodo-nom">Nombre de esta puerta</label>
+    <input id="nodo-nom" type="text" maxlength="30" placeholder="Ej.: Puerta 2" autocomplete="off">
+    <div id="nodo-sin">
+      <p class="nota">Para emparejar: apuntá la cámara de abajo al QR del panel del administrador, o pegá acá el código que muestra el panel.</p>
+      <input id="nodo-man" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="CHRONOSNODO|https://…|123456|…">
+      <button class="sec full" id="nodo-emp" type="button" style="margin-top:10px">Emparejar</button>
+    </div>
+    <button class="sec full mini hide" id="nodo-quitar" type="button" style="margin-top:10px">Desemparejar</button>
+  </div>
+
   <!-- Lector QR -->
   <div class="bloque" id="b-cam">
     <h2>Escanear pase</h2>
@@ -178,7 +192,7 @@ function api(fn) {
 let Auth = { tok: "", rol: "", nombre: "", email: "" };
 const MODO = "escaner";
 function guardarSesion() { ls("chronos_pwa_ses", JSON.stringify(Auth)); }
-function entrar() { mostrar("v-main"); $("#quien").textContent = (Auth.nombre || Auth.email) + (Auth.rol === "admin" ? " · Administrador" : " · Empleado"); emgIniciar(); }
+function entrar() { mostrar("v-main"); $("#quien").textContent = (Auth.nombre || Auth.email) + (Auth.rol === "admin" ? " · Administrador" : " · Empleado"); emgIniciar(); nodoIniciar(); }
 function arrancar() {
   if (!apiUrl()) { mostrar("v-cfg"); return; }
   let s = null; try { s = JSON.parse(ls("chronos_pwa_ses") || "null"); } catch (e) {}
@@ -357,6 +371,7 @@ function emgMapas() {
 function emgMarcarLocal(i, j) { const x = EMG.pk.eventos[i].it[j]; x[2] = x[3] ? (x[2] === "sal" ? "ok" : "sal") : "in"; }
 
 function emgIniciar() {
+  nodoLeer();
   let g = null; try { g = JSON.parse(ls(EMG_KEY) || "null"); } catch (e) {}
   if (g) {
     if (g.quien && g.quien !== Auth.email) { g.pk = null; toast("Había ingresos pendientes de otro operador: se sincronizan con tu usuario."); }
@@ -457,6 +472,7 @@ function emgPintar() {
   if (EMG.cola.length && emgErr) $("#ayuda").textContent += " ⚠ No se pudo sincronizar: " + emgErr;
   const sb = $("#b-sync"); sb.textContent = "Sincronizar (" + EMG.cola.length + ")"; sb.disabled = !EMG.cola.length || emgSinc;
   $("#b-prep").disabled = emgPrep;
+  nodoPintar();
 }
 
 function emgPreparar(silencio) {
@@ -471,6 +487,7 @@ function emgPreparar(silencio) {
       if (j !== undefined) emgMarcarLocal(i, j);
     });
     emgGuardar();
+    if (NODO) setTimeout(nodoSync, 300);   // sube el paquete nuevo al nodo
     if (!silencio) toast("Puerta preparada: " + p.total + " códigos.");
   }).catch(function (x) { if (!silencio) { if (esErrNegocio(x)) falla(x); else toast("No se pudo preparar la puerta: " + (x.message === "__tiempo__" ? "tardó demasiado." : x.message)); } })
     .then(function () { emgPrep = false; $("#b-prep").textContent = "Preparar Puerta"; emgPintar(); });
@@ -488,6 +505,7 @@ function emgSincronizar(silencio) {
       if (x.estado === "conflicto" || x.estado === "nf" || x.estado === "cerrado") conf.push(x);
     });
     emgErr = "";
+    nodoRescatar(r.resultados);
     EMG.cola = EMG.cola.filter(function (it) { return !hechos[it.id]; });
     emgGuardar();
     if (conf.length) emgMostrarConf(conf);
@@ -511,13 +529,180 @@ $("#b-cerrar").addEventListener("click", function () {
 $("#salir").addEventListener("click", function () {
   if (EMG.cola.length) { toast("Hay " + EMG.cola.length + " ingresos sin sincronizar. Sincronizá antes de salir."); return; }
   if (!confirm("¿Salir? Se borran los datos guardados en este celular y para volver a ingresar hará falta internet.")) return;
-  camDetener(); emgTimers.forEach(clearInterval); emgTimers = []; pasivoOff = true; emgBorrarTodo(); idbLimpiar(true); ls("chronos_pwa_ses", null); Auth = { tok: "", rol: "", nombre: "", email: "" }; pantallaLogin();
+  camDetener(); emgTimers.forEach(clearInterval); emgTimers = []; pasivoOff = true; nodoOlvidar(); emgBorrarTodo(); idbLimpiar(true); ls("chronos_pwa_ses", null); Auth = { tok: "", rol: "", nombre: "", email: "" }; pantallaLogin();
 });
+
+
+/* =====================================================================
+   NODO LOCAL — puente entre las puertas cuando no hay internet
+   El administrador corre el nodo en una PC de la puerta y empareja cada celular una vez (QR del panel).
+   Con el celular emparejado, cuando falla el servidor la decisión "¿este pase ya entró?" la toma el NODO, que ve
+   a todas las puertas: así dos celulares sin internet no validan el mismo pase. Si el nodo tampoco responde, el celular
+   sigue como antes (decide solo) y le avisa al nodo apenas vuelva a verlo. La cola hacia la planilla no cambia.
+   ===================================================================== */
+const NODO_KEY = "chronos_nodo_v1", NODO_NOM_KEY = "chronos_nodo_nombre";
+let NODO = null, nodoEstado = "off", nodoFallos = 0, nodoTimer = null, nodoBusy = false, nodoInfo = null, nodoUltPay = "", nodoUltPayT = 0;
+function nodoNombre() { return ($("#nodo-nom").value || "").trim() || ls(NODO_NOM_KEY) || Auth.nombre || "Celular"; }
+function nodoLeer() { try { NODO = JSON.parse(ls(NODO_KEY) || "null"); } catch (e) { NODO = null; } if (NODO && !Array.isArray(NODO.pi)) NODO.pi = []; nodoEstado = NODO ? "perdido" : "off"; }
+function nodoGuardar() { ls(NODO_KEY, NODO ? JSON.stringify(NODO) : null); }
+function nodoLlamar(url, cuerpo, ms) {
+  const ac = typeof AbortController === "function" ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, ms || 2500);
+  return fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(cuerpo), signal: ac ? ac.signal : undefined })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { clearTimeout(t); if (!j || !j.ok) throw new Error((j && j.error) || "Error del nodo"); return j.d; })
+    .catch(function (e) { clearTimeout(t); throw e; });
+}
+function nodoApi(fn, args, ms) {
+  if (!NODO) return Promise.reject(new Error("sin nodo"));
+  return nodoLlamar(NODO.url, { fn: fn, d: NODO.d, k: NODO.k, args: args || {} }, ms);
+}
+function nodoOlvidar(aviso) {
+  clearInterval(nodoTimer); nodoTimer = null; NODO = null; nodoEstado = "off"; nodoInfo = null; nodoGuardar(); nodoPintar();
+  if (aviso) toast(aviso);
+}
+function nodoPerdio(x) {
+  if (/no emparejado/i.test(String(x && x.message))) { nodoOlvidar("El administrador quitó este celular del nodo. Hay que emparejarlo de nuevo."); return; }
+  nodoFallos++; if (nodoFallos >= 2 && nodoEstado !== "perdido") { nodoEstado = "perdido"; nodoPintar(); }
+}
+
+function nodoEmparejar(txt) {
+  txt = String(txt || "").trim();
+  const p = txt.split("|");
+  if (p[0] !== "CHRONOSNODO" || !/^https:\/\/[^\s|]+$/.test(p[1] || "") || !/^\d{6}$/.test(p[2] || "")) { toast("El código de emparejamiento no es válido."); return; }
+  if (txt === nodoUltPay && Date.now() - nodoUltPayT < 20000) return;   // la cámara lee el mismo QR varias veces seguidas
+  nodoUltPay = txt; nodoUltPayT = Date.now();
+  const url = p[1].replace(/\/+$/, "");
+  toast("Emparejando con el nodo…");
+  nodoLlamar(url, { fn: "emparejar", args: { codigo: p[2], nombre: nodoNombre() } }, 8000).then(function (r) {
+    ls(NODO_NOM_KEY, nodoNombre());
+    NODO = { url: url, d: r.d, k: r.k, nodo: r.nodo || p[3] || "Nodo", seq: 0, gen: 0, pi: [] }; nodoGuardar();
+    nodoFallos = 0; nodoEstado = "ok"; nodoIniciar(); nodoPintar();
+    $("#nodo-man").value = "";
+    toast("✔ Emparejado con " + NODO.nodo + ".");
+  }).catch(function (x) {
+    nodoUltPay = "";
+    toast(x && x.message && !/Failed to fetch|Abort|NetworkError|Load failed/i.test(x.message) ? x.message
+      : "No se pudo contactar al nodo. Revisá que estés en su Wi-Fi y, si el nodo no usa dominio, que hayas instalado su certificado (guía en la dirección http del panel).");
+  });
+}
+
+function nodoIniciar() {
+  if (!NODO) nodoLeer();
+  const n = $("#nodo-nom"); if (!n.value) n.value = ls(NODO_NOM_KEY) || "";
+  if (NODO && !nodoTimer) { nodoTimer = setInterval(nodoSync, 4000); nodoSync(); }
+  nodoPintar();
+}
+function nodoPintar() {
+  if (!$("#nodo-chip")) return;
+  const c = $("#nodo-chip"), t = $("#nodo-txt");
+  $("#nodo-sin").classList.toggle("hide", !!NODO); $("#nodo-quitar").classList.toggle("hide", !NODO);
+  if (!NODO) { c.className = "chip off"; c.textContent = "Sin emparejar"; t.textContent = "Emparejá este celular con el nodo de la puerta para que, sin internet, todas las puertas compartan quién ya ingresó."; return; }
+  const ing = nodoInfo ? (nodoInfo.eventos || []).reduce(function (a, e) { return a + (e.ing || 0); }, 0) : 0;
+  const pend = nodoPendientes().length;
+  if (nodoEstado === "ok") { c.className = "chip on"; c.textContent = "Conectado"; t.textContent = (NODO.nodo || "Nodo") + " · " + ing + " ingresos registrados" + (pend ? " · avisando " + pend : "") + "."; }
+  else { c.className = "chip mid"; c.textContent = "Sin contacto"; t.textContent = "No se ve el nodo. Este celular sigue validando solo con sus datos" + (pend ? " (" + pend + " ingresos por avisarle al nodo)" : "") + ". Revisá que estés en la Wi-Fi del nodo."; }
+}
+$("#nodo-emp").addEventListener("click", function () { const v = $("#nodo-man").value; if (!v.trim()) { toast("Apuntá la cámara al QR del panel o pegá el código."); camIniciar(); return; } nodoEmparejar(v); });
+$("#nodo-nom").addEventListener("change", function () { ls(NODO_NOM_KEY, nodoNombre()); });
+$("#nodo-quitar").addEventListener("click", function () { if (confirm("¿Desemparejar este celular del nodo?")) nodoOlvidar("Celular desemparejado del nodo."); });
+
+/* Ingresos que el nodo todavía no conoce: los hechos sin poder consultarlo y los registrados en el servidor. */
+function nodoPendientes() {
+  const l = [];
+  EMG.cola.forEach(function (it) { if (!it.nd) l.push({ cid: it.id, ev: it.ev, h: it.h, k: it.k, t: it.t, c0: it.c0 }); });
+  return NODO ? l.concat(NODO.pi) : l;
+}
+/* Antes de pasar a "sincronizado con el servidor" un ingreso que el nodo no vio, se lo guarda para avisarle después. */
+function nodoRescatar(resultados) {
+  if (!NODO) return;
+  const ok = {}; (resultados || []).forEach(function (x) { if (x.estado === "ok") ok[x.id] = true; });
+  EMG.cola.forEach(function (it) { if (!it.nd && ok[it.id]) NODO.pi.push({ cid: it.id, ev: it.ev, h: it.h, k: it.k, t: it.t, srv: 1 }); });
+  nodoGuardar();
+}
+/* Ingreso validado EN LÍNEA por el servidor: se marca acá y se le avisa al nodo para que lo sepan las demás puertas. */
+function nodoRegistrarOnline(cod, r) {
+  if (!NODO || !EMG.pk || !r || r.resultado !== "permitido" || r.offline) return;
+  const tk = extraerToken(cod), evs = EMG.pk.eventos; if (!tk) return;
+  Promise.all(evs.map(function (e) { return sha(e.salt + ":" + tk); })).then(function (hs) {
+    for (let i = 0; i < evs.length; i++) {
+      const j = MAPQ.get(i + "|" + hs[i]); if (j === undefined) continue;
+      NODO.pi.push({ cid: uid(), ev: evs[i].id, h: hs[i], k: "qr", t: emgAhora(), srv: 1, c0: evs[i].it[j][2] });
+      emgMarcarLocal(i, j); emgGuardar(); nodoGuardar();
+      if (nodoEstado === "ok") nodoInformar();
+      return;
+    }
+  }).catch(function () {});
+}
+function nodoReservar(x) {
+  if (!NODO) return Promise.resolve(null);
+  return nodoApi("reservar", x, 1800).then(function (r) {
+    nodoFallos = 0; if (nodoEstado !== "ok") { nodoEstado = "ok"; nodoPintar(); }
+    if (r.estado === "nf") { setTimeout(nodoSync, 100); return null; }   // el nodo no tiene el paquete: se lo sube y este celular decide solo
+    return r;
+  }).catch(function (e) { nodoPerdio(e); return null; });
+}
+function nodoInformar() {
+  const pend = nodoPendientes(); if (!pend.length) return Promise.resolve();
+  const items = pend.slice(0, 300).map(function (x) { return { cid: x.cid, ev: x.ev, h: x.h, k: x.k, t: x.t, srv: x.srv ? 1 : 0 }; });
+  return nodoApi("informar", { items: items }, 8000).then(function (r) {
+    const hecho = {}, conf = [];
+    r.resultados.forEach(function (x) {
+      if (x.estado === "nf" || x.estado === "err") return;   // se reintenta cuando el nodo tenga el paquete
+      hecho[x.id] = true;
+      if (x.estado === "conflicto" || x.estado === "no") conf.push({ iniciales: "Ingreso repetido", motivo: "ya había ingresado" + (x.por ? " por " + x.por : " por otra puerta"), hora: x.hora || "" });
+    });
+    let cambio = false;
+    EMG.cola.forEach(function (it) { if (!it.nd && hecho[it.id]) { it.nd = 1; cambio = true; } });
+    NODO.pi = NODO.pi.filter(function (x) { return !hecho[x.cid]; });
+    nodoGuardar(); if (cambio) emgGuardar();
+    if (conf.length) emgMostrarConf(conf);
+  }).catch(function (e) { nodoPerdio(e); });
+}
+/* Cambios que hicieron las otras puertas: se copian al paquete de este celular (también sirve si después se pierde el nodo). */
+function nodoAplicar(cambios) {
+  if (!EMG.pk) return false;
+  const mios = {}; EMG.cola.forEach(function (it) { if (!it.nd) mios[it.ev + "|" + it.h] = true; });
+  let n = 0;
+  cambios.forEach(function (c) {
+    if (mios[c[0] + "|" + c[1]]) return;
+    const i = EMG.pk.eventos.findIndex(function (e) { return e.id === c[0]; }); if (i < 0) return;
+    const j = MAPQ.get(i + "|" + c[1]); if (j === undefined) return;
+    const x = EMG.pk.eventos[i].it[j]; if (x[2] !== c[2]) { x[2] = c[2]; n++; }
+  });
+  return n > 0;
+}
+/* Copia del paquete para subir al nodo: sin las marcas propias que el nodo todavía no conoce (así no se confunden con un conflicto). */
+function nodoPaquete() {
+  const eventos = EMG.pk.eventos.map(function (e) { return { id: e.id, nombre: e.nombre, salt: e.salt, it: e.it.map(function (x) { return x.slice(); }) }; });
+  EMG.cola.forEach(function (it) {
+    if (it.nd) return;
+    const i = eventos.findIndex(function (e) { return e.id === it.ev; }); if (i < 0) return;
+    const j = (it.k === "qr" ? MAPQ : MAPD).get(i + "|" + it.h); if (j !== undefined && it.c0) eventos[i].it[j][2] = it.c0;
+  });
+  return { eventos: eventos };
+}
+function nodoSubir(info) {
+  if (!EMG.pk) return Promise.resolve();
+  const faltan = EMG.pk.eventos.some(function (e) { const h = (info.eventos || []).find(function (x) { return x.id === e.id; }); return !h || h.n < e.it.length; });
+  if (!faltan && NODO.gen === EMG.pk.gen) return Promise.resolve();
+  return nodoApi("cargar", { pk: nodoPaquete(), gen: EMG.pk.gen }, 30000).then(function () { NODO.gen = EMG.pk.gen; nodoGuardar(); });
+}
+function nodoSync() {
+  if (!NODO || nodoBusy) return Promise.resolve();
+  nodoBusy = true;
+  return nodoApi("sync", { desde: NODO.seq, pend: EMG.cola.length, activo: !!EMG.activo, nombre: nodoNombre() }, 2500).then(function (r) {
+    nodoFallos = 0; nodoEstado = "ok"; nodoInfo = r;
+    if (r.seq < NODO.seq) NODO.seq = 0;   // el administrador reinició el nodo: se vuelve a empezar
+    else { if (r.cambios.length && nodoAplicar(r.cambios)) emgGuardar(); NODO.seq = r.seq; }
+    nodoGuardar();
+    return nodoSubir(r).then(nodoInformar);
+  }).catch(nodoPerdio).then(function () { nodoBusy = false; nodoPintar(); });
+}
 
 /* ---------- Validación con respaldo ---------- */
 function validarSeg(cod) {
   if (!enLinea()) { emgAuto(); return validarLocal(cod); }   // sin red: entra solo en emergencia
-  return conTimeout(api("escanerValidar", Auth.tok, cod), EMG.activo ? EMG_LIMITE_MS : 8000).catch(function (x) {
+  return conTimeout(api("escanerValidar", Auth.tok, cod), EMG.activo ? EMG_LIMITE_MS : 8000).then(function (r) { nodoRegistrarOnline(cod, r); return r; }).catch(function (x) {
     if (esErrNegocio(x) || /^No se ley/.test(x.message)) throw x;
     if (!EMG.pk && !EMG.activo) throw x;   // no hay paquete guardado: no se puede validar sin servidor
     emgAuto();
@@ -528,10 +713,23 @@ function respLocal(ok, motivo, extra) { return Object.assign({ resultado: ok ? "
 function decidirLocal(i, j, k, h) {
   const e = EMG.pk.eventos[i], x = e.it[j], c = x[2];
   if (c !== "ok" && c !== "sal") return Promise.resolve(respLocal(false, MOTIVOS[c] || "No habilitado"));
-  EMG.cola.push({ id: uid(), ev: e.id, h: h, k: k, t: emgAhora() });
-  emgMarcarLocal(i, j); emgGuardar(); emgPintar();
-  if (enLinea()) setTimeout(function () { if (!emgSinc && EMG.cola.length) emgSincronizar(true); }, 2500);
-  return Promise.resolve(respLocal(true, "", { tipo: c === "sal" ? "salida" : "ingreso", nombre: "Modo sin conexión", categoria: (c === "sal" ? "Salida" : "Autorizado") + " · se sincroniza al volver la red", mesa: x[4], mesas: !!x[4], menor: !!x[3] }));
+  const cid = uid(), t = emgAhora();
+  // Con el nodo local emparejado, él decide (así dos puertas sin internet no validan el mismo pase). Sin nodo, decide este celular.
+  return nodoReservar({ cid: cid, ev: e.id, h: h, k: k, t: t }).then(function (nr) {
+    if (nr && nr.estado === "no") {   // otra puerta ya lo registró
+      if (nr.c) x[2] = nr.c;
+      emgGuardar(); emgPintar();
+      return respLocal(false, nr.motivo || "Ya ingresó", { hora: nr.hora || "", nombre: nr.por ? "Ingresó por " + nr.por : "" });
+    }
+    const it = { id: cid, ev: e.id, h: h, k: k, t: t, c0: c };
+    if (nr && nr.estado === "ok") it.nd = 1;   // el nodo ya lo tiene anotado
+    EMG.cola.push(it);
+    if (nr && nr.estado === "ok") x[2] = nr.c; else emgMarcarLocal(i, j);   // con el nodo manda su estado (este celular puede tener datos viejos)
+    const tipo = nr && nr.estado === "ok" ? nr.tipo : (c === "sal" ? "salida" : "ingreso");
+    emgGuardar(); emgPintar();
+    if (enLinea()) setTimeout(function () { if (!emgSinc && EMG.cola.length) emgSincronizar(true); }, 2500);
+    return respLocal(true, "", { tipo: tipo, nombre: "Modo sin conexión", categoria: (tipo === "salida" ? "Salida" : "Autorizado") + (nr && nr.estado === "ok" ? " · validado con el nodo" : " · se sincroniza al volver la red"), mesa: x[4], mesas: !!x[4], menor: !!x[3] });
+  });
 }
 function validarLocal(cod) {
   if (!EMG.pk) return Promise.reject(new Error("Sin conexión y sin la puerta preparada. Pedí autorización al coordinador."));
@@ -572,6 +770,7 @@ $("#res-sig").addEventListener("click", function () { $("#v-res").classList.add(
 function validarTexto(cod) {
   cod = String(cod || "").trim();
   if (!cod) { toast("Pegá el link o el código del pase."); return; }
+  if (/^CHRONOSNODO\|/.test(cod)) { nodoEmparejar(cod); return; }
   if (/\/grupo\/|[?&]grupo=/i.test(cod)) { toast("Los pases grupales se abren desde la pantalla de Puerta en línea."); return; }
   resultadoCargando();
   validarSeg(cod).then(mostrarResultado).catch(function (x) { $("#v-res").classList.add("hide"); falla(x); toast(x.message === "__tiempo__" ? "Sin respuesta." : x.message); });
