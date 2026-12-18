@@ -199,6 +199,8 @@ module.exports = async (req, res) => {
   if (modo === "pase" && req.query.ver) destino += "&ver=1";
   if (modo === "egresados") destino = `${base}?egresados=${encodeURIComponent(token)}`;   // acá "token" es el código del evento
 
+  if (modo === "monitor") destino = `${base}?monitor=${encodeURIComponent(token)}`;   // el Apps Script recibe la clave y la valida también
+
   if (req.query.debug) return paginaDebug(res, config, destino);
 
   return paginaIframe(res, destino, config.titulos[modo], config.icono);
