@@ -1,6 +1,6 @@
 // Service worker de Chronos · Puerta: deja la app guardada en el celular para que abra SIN internet.
 // Si cambiás index.html, subí la nueva versión y cambiá este número para que los celulares se actualicen.
-const VERSION = "chronos-puerta-v6";
+const VERSION = "chronos-puerta-v7";
 
 /* ====== Sincronización en segundo plano (funciona con la app cerrada) ======
    La app copia la sesión y la cola de ingresos pendientes a IndexedDB. Cuando hay red, el navegador dispara
@@ -77,7 +77,7 @@ self.addEventListener("notificationclick", function (e) {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (cs) { return cs.length ? cs[0].focus() : self.clients.openWindow("./index.html"); }));
 });
-const ARCHIVOS = ["./", "./index.html", "./manifest.json", "./jsQR.js", "./icon-192.png", "./icon-512.png"];
+const ARCHIVOS = ["./", "./index.html", "./manifest.json", "./jsQR.js", "./qrgen.js", "./red-local.js", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(ARCHIVOS); }).then(function () { return self.skipWaiting(); }));
