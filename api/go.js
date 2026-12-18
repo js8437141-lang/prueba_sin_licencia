@@ -6,6 +6,9 @@
 //   /egresados/{evento} -> ?egresados={evento}   (el curso se elige en la pantalla)
 // Los links viejos con un segmento de más (/admin/{lic}, /pase/{token}/{lic}) siguen funcionando.
 // Diagnóstico: agregá ?debug=1 a cualquier link (ej. /admin?debug=1) para ver qué URL se está usando.
+//
+// NUEVO: las llamadas POST (las que hace la app de la puerta con {fn, args}) se reenvían al Apps Script
+// y se devuelve su respuesta JSON. Así se puede pegar https://TU-APP.vercel.app/escaner en la app de la puerta.
 
 // Hoja "Link":  B1 = URL del Apps Script (termina en /exec)  ·  B2 = favicon (opcional)
 // Títulos de pestaña (opcionales):  B3 = pase  ·  B4 = pase grupal  ·  B5 = administración  ·  B6 = puerta  ·  B10 = egresados
@@ -114,7 +117,52 @@ function paginaIframe(res, destino, titulo, icono) {
   return res.status(200).send(html);
 }
 
+// Cabeceras CORS para que la app de la puerta (otro origen) pueda llamar a esta URL
+function cors(res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+}
+
+// Reenvía el POST {fn, args} de la app de la puerta al Apps Script y devuelve su JSON
+async function reenviarAlAppsScript(req, res) {
+  cors(res);
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const config = await obtenerConfig();
+    let cuerpo = req.body;
+    if (Buffer.isBuffer(cuerpo)) cuerpo = cuerpo.toString("utf8");
+    else if (typeof cuerpo !== "string") cuerpo = JSON.stringify(cuerpo || {});
+    const r = await fetch(config.url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: cuerpo,
+      redirect: "follow",
+    });
+    const texto = await r.text();
+    // Si Apps Script devolvió HTML (error de publicación, permisos, etc.), lo informamos como JSON
+    if (/^\s*<(!doctype|html)/i.test(texto)) {
+      return res.status(200).send(JSON.stringify({
+        ok: false,
+        error: "El Apps Script devolvió una página en vez de JSON. Revisá que esté publicado como aplicación web (acceso: Cualquier persona) y que tenga doPost.",
+      }));
+    }
+    return res.status(200).send(texto);
+  } catch (err) {
+    return res.status(200).send(JSON.stringify({ ok: false, error: err.message }));
+  }
+}
+
 module.exports = async (req, res) => {
+  // Preflight CORS
+  if (req.method === "OPTIONS") {
+    cors(res);
+    return res.status(204).end();
+  }
+  // Llamadas de la app de la puerta
+  if (req.method === "POST") return reenviarAlAppsScript(req, res);
+
   const modo = String(req.query.modo || "").toLowerCase();
   const token = String(req.query.token || "").trim();
 
