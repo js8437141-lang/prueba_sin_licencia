@@ -63,13 +63,13 @@ label{display:block;font-size:14px;opacity:.8;margin:12px 0 6px}
 <body>
 <div class="w">
 
-<!-- Configuración inicial (solo si falta la URL del Apps Script) -->
+<!-- Configuración inicial (solo si falta la URL del servidor) -->
 <div id="v-cfg" class="hide">
   <div class="bloque">
     <h1>Configuración</h1>
-    <p class="nota">Pegá la URL del servidor: la de Apps Script (termina en <b>/exec</b>) o la de Vercel con su ruta completa (por ejemplo <b>https://tu-app.vercel.app/parametro/</b>). Se guarda en este celular.</p>
+    <p class="nota">Pegá la URL del servidor: la de Apps Script (termina en <b>/exec</b>) o la de Vercel (<b>https://tu-app.vercel.app/escaner</b>). Se guarda en este celular.</p>
     <label for="cfg-url">URL del servidor (Apps Script o Vercel)</label>
-    <input id="cfg-url" type="url" placeholder="https://tu-app.vercel.app/parametro/" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input id="cfg-url" type="url" placeholder="https://tu-app.vercel.app/escaner" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="full" id="cfg-ok" style="margin-top:14px">Guardar</button>
     <button class="sec full hide" id="cfg-cancel" type="button" style="margin-top:10px">Cancelar</button>
   </div>
@@ -146,7 +146,7 @@ label{display:block;font-size:14px;opacity:.8;margin:12px 0 6px}
 
 <script>
 /* ============================================================
-   CONFIGURACIÓN: pegá acá la URL de tu aplicación web de Apps Script (la que termina en /exec).
+   CONFIGURACIÓN: podés pegar acá la URL del servidor (Apps Script /exec o Vercel /escaner).
    Si la dejás vacía, la app te la pide la primera vez y la guarda en el celular.
    ============================================================ */
 const API_URL = "";
@@ -160,13 +160,18 @@ function mostrar(id) { ["v-cfg", "v-login", "v-main"].forEach(function (v) { $("
 
 if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 
-/* ---------- Llamadas al Apps Script (POST como text/plain: no necesita permisos CORS previos) ---------- */
+/* ---------- Llamadas al servidor (POST como text/plain: no necesita permisos CORS previos) ----------
+   Sirve con la URL del Apps Script (/exec) o con la de Vercel (/escaner), que reenvía al Apps Script. */
 function apiUrl() { return API_URL || ls("chronos_api") || ""; }
 function api(fn) {
   const args = Array.prototype.slice.call(arguments, 1);
   return fetch(apiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: fn, args: args }), redirect: "follow" })
-    .then(function (r) { return r.json(); })
-    .then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || "Error del servidor"); return j.d; });
+    .then(function (r) { return r.text(); })
+    .then(function (t) {
+      let j; try { j = JSON.parse(t); } catch (e) { throw new Error("El servidor no devolvió JSON. Revisá la URL configurada."); }
+      if (!j || !j.ok) throw new Error((j && j.error) || "Error del servidor");
+      return j.d;
+    });
 }
 
 /* ---------- Sesión ---------- */
@@ -193,7 +198,7 @@ function pantallaLogin() {
 let paso2 = false;
 function pasoCodigo(t) { paso2 = true; $("#lg-p1").classList.add("hide"); $("#lg-p2").classList.remove("hide"); $("#lg-ok").textContent = "Entrar"; $("#lg-tengo").classList.add("hide"); $("#lg-cod-t").textContent = t; $("#lg-cod").value = ""; $("#lg-cod").focus(); }
 function errLogin(t) { const e = $("#lg-err"); e.textContent = t; e.classList.toggle("hide", !t); }
-/* Acepta Apps Script (.../exec) o cualquier URL https, p. ej. Vercel con su ruta: https://app.vercel.app/parametro/ (se respeta tal cual, con su "/" final). */
+/* Acepta Apps Script (.../exec) o una URL https de Vercel (.../escaner). Se quita la barra final para que el POST no sea redirigido. */
 function normalizarUrl(t) {
   t = String(t || "").trim(); if (!t) return "";
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = "https://" + t;
@@ -201,11 +206,11 @@ function normalizarUrl(t) {
   const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
   if (u.protocol !== "https:" && !(local && u.protocol === "http:")) return "";
   if (!u.hostname || (u.hostname.indexOf(".") < 0 && !local)) return "";
-  return t;
+  return t.replace(/\/+$/, "");
 }
 $("#cfg-ok").addEventListener("click", function () {
   const u = normalizarUrl($("#cfg-url").value);
-  if (!u) { toast("Pegá una URL https válida (Apps Script o Vercel con su ruta)."); return; }
+  if (!u) { toast("Pegá una URL https válida (Apps Script o Vercel)."); return; }
   ls("chronos_api", u); idbGuardarCfg(); arrancar();
 });
 $("#cfg-cancel").addEventListener("click", function () { $("#cfg-cancel").classList.add("hide"); arrancar(); });
