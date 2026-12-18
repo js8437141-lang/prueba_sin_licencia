@@ -1,6 +1,6 @@
 // Service worker de Chronos · Puerta: deja la app guardada en el celular para que abra SIN internet.
 // Si cambiás index.html, subí la nueva versión y cambiá este número para que los celulares se actualicen.
-const VERSION = "chronos-puerta-v4";
+const VERSION = "chronos-puerta-v5";
 
 /* ====== Sincronización en segundo plano (funciona con la app cerrada) ======
    La app copia la sesión y la cola de ingresos pendientes a IndexedDB. Cuando hay red, el navegador dispara
@@ -47,7 +47,8 @@ function sincronizarFondo() {
       if (n > 30) throw new Error("reintentar");
       const lote = cola.slice(0, 300);
       return fetch(cfg.api, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: "emergenciaSincronizar", args: [cfg.tok, lote] }), redirect: "follow" })
-        .then(function (res) { return res.json(); })
+        .then(function (res) { return res.text(); })
+        .then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error("Respuesta no JSON"); } })
         .then(function (j) {
           if (!j || !j.ok) {
             const msg = (j && j.error) || "Error del servidor";
