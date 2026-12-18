@@ -1,6 +1,6 @@
 // Service worker de Chronos · Puerta: deja la app guardada en el celular para que abra SIN internet.
 // Si cambiás index.html, subí la nueva versión y cambiá este número para que los celulares se actualicen.
-const VERSION = "chronos-puerta-v5";
+const VERSION = "chronos-puerta-v6";
 
 /* ====== Sincronización en segundo plano (funciona con la app cerrada) ======
    La app copia la sesión y la cola de ingresos pendientes a IndexedDB. Cuando hay red, el navegador dispara
