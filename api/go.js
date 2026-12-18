@@ -4,6 +4,7 @@
 //   /pase/{token}       -> ?pase={token}      (con ?ver=1 solo se mira, sin registrar ingreso)
 //   /grupo/{token}      -> ?grupo={token}
 //   /egresados/{evento} -> ?egresados={evento}   (el curso se elige en la pantalla)
+//   /monitor/{clave}    -> ?monitor=true      (la clave debe coincidir con la celda B12 de la hoja Link)
 // Los links viejos con un segmento de más (/admin/{lic}, /pase/{token}/{lic}) siguen funcionando.
 // Diagnóstico: agregá ?debug=1 a cualquier link (ej. /admin?debug=1) para ver qué URL se está usando.
 //
@@ -11,17 +12,18 @@
 // y se devuelve su respuesta JSON. Así se puede pegar https://TU-APP.vercel.app/escaner en la app de la puerta.
 
 // Hoja "Link":  B1 = URL del Apps Script (termina en /exec)  ·  B2 = favicon (opcional)
-// Títulos de pestaña (opcionales):  B3 = pase  ·  B4 = pase grupal  ·  B5 = administración  ·  B6 = puerta  ·  B10 = egresados
+// Títulos de pestaña (opcionales):  B3 = pase  ·  B4 = pase grupal  ·  B5 = administración  ·  B6 = puerta  ·  B10 = egresados  ·  B11 = monitor
+// Clave del monitor:  B12
 // La variable de entorno APPS_SCRIPT_URL, si está cargada, tiene prioridad sobre B1.
 const SHEET_ID = "13_8cDCsEH9KxYBGxD-xry_ejXEt1Ez6-iqRxlCJYn80";
 const HOJA = "Link";
 const FAVICON_DEFECTO = "https://cdn-icons-png.flaticon.com/128/7436/7436980.png";
 
 // Se usan si la celda está vacía
-const TITULOS = { pase: "Pase", grupo: "Pase grupal", admin: "Chronos · Administración", escaner: "Chronos · Puerta", egresados: "Chronos · Egresados" };
-const CELDAS_TITULOS = { pase: "B3", grupo: "B4", admin: "B5", escaner: "B6", egresados: "B10" };
+const TITULOS = { pase: "Pase", grupo: "Pase grupal", admin: "Chronos · Administración", escaner: "Chronos · Puerta", egresados: "Chronos · Egresados", monitor: "Chronos · Monitor" };
+const CELDAS_TITULOS = { pase: "B3", grupo: "B4", admin: "B5", escaner: "B6", egresados: "B10", monitor: "B11" };
 
-let cache = { url: "", icono: "", titulos: {}, fuente: "", t: 0 };
+let cache = { url: "", icono: "", clave: "", titulos: {}, fuente: "", t: 0 };
 
 // Lee una sola celda de la hoja como texto
 async function leerCelda(celda) {
@@ -42,15 +44,16 @@ function normalizarIcono(v) {
   return /^https:\/\/[^\s"<>]+$/i.test(v) ? v : FAVICON_DEFECTO;
 }
 
-// URL del sistema, favicon y títulos (cacheados 60 segundos)
+// URL del sistema, favicon, clave del monitor y títulos (cacheados 60 segundos)
 async function obtenerConfig() {
   if (cache.url && Date.now() - cache.t < 60000) return cache;
   const fija = String(process.env.APPS_SCRIPT_URL || "").trim();
   const opcional = (celda) => leerCelda(celda).catch(() => ""); // si falla, la página abre igual
   const modos = Object.keys(CELDAS_TITULOS);
-  const [b1, b2, ...textos] = await Promise.all([
+  const [b1, b2, claveMonitor, ...textos] = await Promise.all([
     fija ? fija : leerCelda("B1"),
     opcional("B2"),
+    opcional("B12"),
     ...modos.map((m) => opcional(CELDAS_TITULOS[m])),
   ]);
   const titulos = {};
@@ -60,6 +63,7 @@ async function obtenerConfig() {
   cache = {
     url: m[0],
     icono: normalizarIcono(b2),
+    clave: claveMonitor,
     titulos,
     fuente: fija ? "variable de entorno APPS_SCRIPT_URL" : "celda B1 de la hoja Link",
     t: Date.now(),
@@ -171,6 +175,7 @@ module.exports = async (req, res) => {
   const esPase = modo === "pase" || modo === "grupo";
   if (esPase && !token) return res.status(400).send("Falta el código del pase");
   if (modo === "egresados" && !token) return res.status(400).send("Falta el código del evento (/egresados/CODIGO)");
+  if (modo === "monitor" && !token) return res.status(400).send("Falta la clave (/monitor/CLAVE)");
 
   let config;
   try {
@@ -181,6 +186,13 @@ module.exports = async (req, res) => {
     return res.status(500).send("No se pudo obtener el enlace del sistema.\n\nMotivo: " + err.message);
   }
   const base = config.url;
+
+  // Monitor: la clave de la URL debe coincidir con la celda B12 (corre antes de ?debug=1)
+  if (modo === "monitor" && (!config.clave || token !== config.clave)) {
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(403).send("Clave incorrecta");
+  }
 
   let destino = esPase ? `${base}?${modo}=${encodeURIComponent(token)}` : `${base}?${modo}=true`;
   if (modo === "pase" && req.query.ver) destino += "&ver=1";
