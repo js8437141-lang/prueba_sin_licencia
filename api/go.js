@@ -12,8 +12,8 @@
 // y se devuelve su respuesta JSON. Así se puede pegar https://TU-APP.vercel.app/escaner en la app de la puerta.
 
 // Hoja "Link":  B1 = URL del Apps Script (termina en /exec)  ·  B2 = favicon (opcional)
-// Títulos de pestaña (opcionales):  B3 = pase  ·  B4 = pase grupal  ·  B5 = administración  ·  B6 = puerta  ·  B10 = egresados  ·  B11 = monitor
-// Clave del monitor:  B12
+// Títulos de pestaña (opcionales):  B3 = pase  ·  B4 = pase grupal  ·  B5 = administración  ·  B6 = puerta  ·  B10 = egresados
+// Clave del monitor:  B12  (el título de su pestaña es fijo: "Chronos · Monitor")
 // La variable de entorno APPS_SCRIPT_URL, si está cargada, tiene prioridad sobre B1.
 const SHEET_ID = "13_8cDCsEH9KxYBGxD-xry_ejXEt1Ez6-iqRxlCJYn80";
 const HOJA = "Link";
@@ -21,7 +21,7 @@ const FAVICON_DEFECTO = "https://cdn-icons-png.flaticon.com/128/7436/7436980.png
 
 // Se usan si la celda está vacía
 const TITULOS = { pase: "Pase", grupo: "Pase grupal", admin: "Chronos · Administración", escaner: "Chronos · Puerta", egresados: "Chronos · Egresados", monitor: "Chronos · Monitor" };
-const CELDAS_TITULOS = { pase: "B3", grupo: "B4", admin: "B5", escaner: "B6", egresados: "B10", monitor: "B11" };
+const CELDAS_TITULOS = { pase: "B3", grupo: "B4", admin: "B5", escaner: "B6", egresados: "B10" };
 
 let cache = { url: "", icono: "", clave: "", titulos: {}, fuente: "", t: 0 };
 
@@ -58,6 +58,7 @@ async function obtenerConfig() {
   ]);
   const titulos = {};
   modos.forEach((m, i) => { titulos[m] = textos[i].slice(0, 80) || TITULOS[m]; });
+  titulos.monitor = TITULOS.monitor; // el monitor no lee título de la hoja
   const m = b1.match(/https:\/\/script\.google\.com\/[^",\s]+/);
   if (!m) throw new Error("La celda B1 no tiene una URL de Apps Script (tiene: '" + b1.slice(0, 80) + "')");
   cache = {
