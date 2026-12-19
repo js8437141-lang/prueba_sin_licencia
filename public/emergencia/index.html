@@ -223,7 +223,7 @@ const API_URL = "";
 
 /* La URL del Apps Script se lee sola de la planilla de configuración: celda B1 de la hoja "Link".
    Esa planilla tiene que estar compartida como «Cualquier persona con el enlace: Lector». Si no se puede leer, la app pide la URL a mano. */
-const PLANILLA_ID = "13_8cDCsEH9KxYBGxD-xry_ejXEt1Ez6-iqRxlCJYn80", PLANILLA_HOJA = "Link", PLANILLA_CELDA = "B1";
+const PLANILLA_ID = "13_8cDCsEH9KxYBGxD-xry_ejXEt1Ez6-iqRxlCJYn80", PLANILLA_HOJA = "Link", PLANILLA_CELDA = "B7";
 
 const $ = function (s) { return document.querySelector(s); };
 const esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
