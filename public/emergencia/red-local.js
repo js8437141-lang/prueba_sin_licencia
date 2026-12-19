@@ -244,8 +244,8 @@ function redOfrecer(reconectarId) {
     if (!r.c.length) { redCancelar(); toast("Este celular no ve ninguna red. Conectalo a la Wi-Fi (o activá su hotspot) y probá de nuevo."); return; }
     const txt = "CHRONOSP2P|O|" + (reconectarId || "") + "|" + rB64(r);
     redMostrarQr(txt, reconectarId
-      ? "Mostrale este QR al celular «" + ((HUB.disp[reconectarId] || {}).nombre || "") + "». Cuando lo lea, te muestra otro QR: escanealo con la cámara de abajo."
-      : "Paso 1 de 2 · Mostrale este QR al celular que querés emparejar (con la cámara de abajo de ESE celular). Cuando lo lea, te muestra otro QR: escanealo con la cámara de abajo de este celular.");
+      ? "Mostrale este QR al celular «" + ((HUB.disp[reconectarId] || {}).nombre || "") + "». Cuando lo lea, te muestra otro QR: cerrá este menú (✕) y escanealo con la cámara."
+      : "Paso 1 de 2 · Mostrale este QR al celular que querés emparejar (con la cámara de ESE celular). Cuando lo lea, te muestra otro QR: cerrá este menú (✕) y escanealo con la cámara de este celular.");
     conn.exp = setTimeout(function () { if (RED.pend === conn && !conn.dev) { redCancelar(); toast("El QR venció. Tocá de nuevo para generar otro."); } }, 180000);
   }).catch(function (x) { redCancelar(); toast("No se pudo preparar el enlace: " + (x && x.message)); });
 }
@@ -349,7 +349,7 @@ function redClienteDC(conn, d) {
         ls(NODO_NOM_KEY, nodoNombre());
         if (conn.nuevo || !NODO || NODO.d !== m.d) NODO = { tipo: "p2p", d: m.d, k: m.k, nodo: m.nodo || "Administrador", seq: 0, gen: 0, pi: [] };
         else NODO.nodo = m.nodo || NODO.nodo;
-        nodoGuardar(); nodoFallos = 0; nodoEstado = "ok"; nodoIniciar(); nodoPintar(); setTimeout(nodoSync, 100);
+        nodoGuardar(); nodoFallos = 0; nodoEstado = "ok"; nodoIniciar(); nodoPintar(); menuCerrar(); setTimeout(nodoSync, 100);
         toast("✔ Enlazado con " + NODO.nodo + ".");
       } else if (m.t === "no") {
         redCancelar();
@@ -379,7 +379,10 @@ function redLlamar(fn, args, ms) {
 /* =====================================================================
    3) Pantalla (bloque «Red local de la puerta» de la ventana de escáner)
    ===================================================================== */
+function menuAbrir() { $("#menu").classList.remove("hide"); redPintar(); nodoPintar(); }
+function menuCerrar() { $("#menu").classList.add("hide"); }
 function redMostrarQr(txt, ayuda) {
+  menuAbrir();
   $("#red-qr").innerHTML = rQr(txt); $("#red-qr-t").textContent = ayuda; $("#red-qr-b").classList.remove("hide");
 }
 function redOcultarQr() { const b = $("#red-qr-b"); if (b) { b.classList.add("hide"); $("#red-qr").innerHTML = ""; } }
@@ -430,6 +433,9 @@ function redTurnoNuevo(todo) {
 let redListo = false;
 function redIniciarUI() {
   if (redListo) return; redListo = true;
+  $("#menu-btn").addEventListener("click", menuAbrir);
+  $("#menu-cerrar").addEventListener("click", menuCerrar);
+  $("#menu-x").addEventListener("click", menuCerrar);
   $("#red-puente").addEventListener("click", redActivarPuente);
   $("#red-emp").addEventListener("click", function () { redOfrecer(""); });
   $("#red-dejar").addEventListener("click", redDejarPuente);
