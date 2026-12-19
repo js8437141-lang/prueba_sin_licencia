@@ -1,98 +1,188 @@
-CHRONOS - RED LOCAL DE LA PUERTA
-================================
-
-PARA QUE SIRVE
-Cuando se cae el internet, los celulares de las puertas siguen validando y se
-avisan entre ellos, para que el mismo pase NO entre dos veces.
-El puente es el celular del administrador. No hace falta PC.
+CHRONOS - PUERTA / RED LOCAL
+============================
+Guia para saber QUE cambiar y DONDE. Esta carpeta es la app de Puerta
+(Emergencia). Para buscar un dato en un archivo, usar Ctrl + F con la palabra
+que figura entre comillas.
 
 
-ANTES DEL EVENTO (con internet)
--------------------------------
-1. Abrir siempre la app con la barra final:   tu-sitio/emergencia/
-   (con la barra "/" al final. Sin la barra, la app no carga bien).
-2. En TODOS los celulares: entrar a la app y tocar "Preparar Puerta".
+1) QUE HACE CADA ARCHIVO
+------------------------
+index.html     La app de Puerta (pantallas, escaner, modo emergencia).
+red-local.js   La red local entre celulares (el celular del administrador es
+               el puente). Normalmente no se toca.
+qrgen.js       Dibuja los QR del emparejamiento. No se toca.
+jsQR.js        Lee los QR con la camara. No se toca.
+sw.js          Deja la app guardada en el celular para abrir sin internet.
+               Se toca solo para forzar que los celulares se actualicen.
+manifest.json  Nombre e iconos al instalar la app en el celular.
+icon-192.png   Icono de la app (192 x 192).
+icon-512.png   Icono de la app (512 x 512).
+LEER.TXT       Este archivo.
+
+IMPORTANTE: subir todos los archivos juntos a la MISMA carpeta del sitio
+y abrir siempre la app con la barra final:   tu-sitio/emergencia/
+(sin la barra final la app no encuentra sus archivos).
+
+
+2) "QUIERO CAMBIAR ..."  ->  QUE TOCAR Y DONDE
+----------------------------------------------
+
+2.1  EL ID DE LA GOOGLE SHEET DE CONFIGURACION
+     Archivo:  index.html
+     Buscar:   PLANILLA_ID
+     Cambiar el texto entre comillas por el ID nuevo. Esta linea:
+       const PLANILLA_ID = "13_8cDC...", PLANILLA_HOJA = "Link", PLANILLA_CELDA = "B1";
+     - PLANILLA_ID     = ID de la planilla (lo que va entre /d/ y /edit en su link).
+     - PLANILLA_HOJA   = nombre de la pestana donde esta la URL.
+     - PLANILLA_CELDA  = celda donde esta la URL del Apps Script.
+     La planilla tiene que estar compartida como
+     "Cualquier persona con el enlace: Lector". Si no, la app pide la URL a mano.
+     Cuidado: esa planilla puede ser leida por quien tenga el enlace.
+     Despues de cambiarlo: subir index.html (ver seccion 4).
+
+2.2  LA URL DEL APPS SCRIPT (cuando se publica una implementacion nueva)
+     NO hace falta tocar la app. Cambiar la URL en la planilla:
+     hoja "Link", celda B1. Tiene que terminar en /exec.
+     Los celulares la toman solos la proxima vez que abren la app con internet.
+     (Si un celular no la toma: borrar los datos del sitio en ese celular.)
+
+2.3  FIJAR LA URL DENTRO DE LA APP (sin leerla de la planilla)
+     Archivo:  index.html
+     Buscar:   const API_URL
+     Poner la URL entre las comillas:  const API_URL = "https://script.google.com/.../exec";
+     Si queda con texto, la app usa SIEMPRE esa URL y no mira la planilla.
+     Para volver a leerla de la planilla: dejar const API_URL = "";
+
+2.4  EL MONITOR (Apps Script)
+     Archivo:  Monitor.gs (en el proyecto de Apps Script, no en esta carpeta)
+     En la hoja "Link":
+       B11 = ID o link de la planilla donde se guarda el monitor.
+             SI B11 ESTA VACIA, EL MONITOR NO REGISTRA NADA (queda apagado).
+       B12 = clave opcional para ver ?monitor=true (vacia = sin clave).
+     Para cambiar las celdas: en Monitor.gs buscar CELDA_ID_MONITOR_ y
+     CELDA_CLAVE_MONITOR_.
+     Cantidad maxima de filas guardadas: buscar MON_MAX_FILAS_ (3000).
+     Despues de cambiar Monitor.gs hay que publicar:
+       Implementar > Administrar implementaciones > lapiz > Version:
+       "Nueva version" > Implementar.
+     (Si el monitor sigue registrando: puede haber dos archivos del monitor
+     en Apps Script; dejar solo uno.)
+
+2.5  LOS ICONOS DE LA APP
+     Archivos: icon-192.png y icon-512.png (mismo nombre, PNG, cuadrados,
+     con un poco de margen). Despues subir el numero de version de sw.js
+     (seccion 3). En los celulares donde ya esta instalada la app, desinstalar
+     y volver a instalar.
+
+2.6  EL NOMBRE DE LA APP EN EL CELULAR
+     Archivo:  manifest.json  ->  "name" y "short_name".
+     El titulo de la pestana esta en index.html, buscar:  <title>
+
+2.7  LAS HORAS QUE DURA "PREPARAR PUERTA" SIN INTERNET
+     Archivo:  index.html
+     Buscar:   EMG_TTL_MS     (por defecto 14 * 3600 * 1000 = 14 horas)
+
+2.8  LA RED LOCAL ENTRE CELULARES
+     Archivo:  red-local.js
+     - Cuanto dura el QR de emparejar (3 minutos): buscar  180000
+     - Todo lo demas de la red local no hace falta tocarlo.
+     Cada cuanto consulta cada puerta al puente (4 segundos): en index.html,
+     buscar  setInterval(nodoSync
+
+
+3) FORZAR QUE LOS CELULARES TOMEN LA VERSION NUEVA
+--------------------------------------------------
+Archivo:  sw.js
+Buscar:   const VERSION
+Subir el numero:   "chronos-puerta-v8"  ->  "chronos-puerta-v9"  (y asi).
+Hacerlo cuando se cambien iconos o archivos como red-local.js.
+Si se agrega un archivo nuevo a la carpeta, tambien agregarlo a la lista
+const ARCHIVOS de sw.js.
+
+
+4) COMO SUBIR UN CAMBIO
+-----------------------
+1. Cambiar el archivo.
+2. Subirlo a la carpeta del sitio, reemplazando el anterior.
+3. En el celular, con internet: cerrar la app por completo y abrirla dos
+   veces. Si sigue igual, borrar los datos del sitio (Chrome > menu >
+   Configuracion > Configuracion de sitios > el sitio > Borrar datos).
+
+
+5) ANTES DEL EVENTO (con internet)
+----------------------------------
+1. En TODOS los celulares: entrar a la app y tocar "Preparar Puerta".
    Arriba tiene que decir "Puerta lista" y un numero de codigos mayor que 0.
    Si dice 0 codigos, no hay un evento activo con invitados.
-3. Conectar TODOS los celulares a la MISMA Wi-Fi:
+2. Conectar TODOS los celulares a la MISMA Wi-Fi:
    - la Wi-Fi del lugar (aunque no tenga internet), o
    - el hotspot del celular del administrador (los demas se conectan una vez
      y la red queda guardada).
-4. En todos los celulares:
+3. En todos los celulares:
    - Datos moviles APAGADOS.
    - Si Android avisa "esta red no tiene internet", elegir "Mantener conexion".
    - Apagar "Cambiar a datos moviles automaticamente".
    - Pantalla encendida y la app abierta.
 
 
-ARMAR LA RED (se hace una sola vez por celular)
------------------------------------------------
-Hacen falta dos celulares, uno al lado del otro.
-Se hace con DOS QR: uno de ida y otro de vuelta.
+6) ARMAR LA RED LOCAL (una vez por celular)
+-------------------------------------------
+Hacen falta dos celulares, uno al lado del otro. Se hace con DOS QR.
+Se abre el menu con el boton de las tres lineas (arriba a la derecha).
 
 CELULAR DEL ADMINISTRADOR (entra con su correo de administrador)
- 1. Tocar el boton de las tres lineas (arriba a la derecha).
- 2. En "Red local de la puerta", tocar "Usar este celular como puente".
+ 1. Tres lineas > "Red local de la puerta" > "Usar este celular como puente".
     (Solo la primera vez.)
- 3. Tocar "Emparejar un celular". Aparece un QR. Dejarlo en pantalla.
+ 2. Tocar "Emparejar un celular". Aparece un QR. Dejarlo en pantalla.
 
 CELULAR DE LA PUERTA
- 4. Entrar a la app. Tocar las tres lineas y escribir el nombre
-    (por ejemplo "Puerta 2").
- 5. Cerrar el menu (X), tocar "Iniciar camara" y apuntar al QR del
+ 3. Tres lineas > escribir el nombre (por ejemplo "Puerta 2").
+ 4. Cerrar el menu (X), tocar "Iniciar camara" y apuntar al QR del
     administrador, como si fuera un pase.
- 6. Se abre el menu con OTRO QR. Dejarlo en pantalla.
+ 5. Se abre el menu con OTRO QR. Dejarlo en pantalla.
 
 CELULAR DEL ADMINISTRADOR OTRA VEZ
- 7. Cerrar el menu (X) y apuntar la camara al QR del celular de la puerta.
- 8. Listo: en el menu aparece el nombre de la puerta con "Conectado".
-    En la barra, el boton de las tres lineas muestra un punto verde.
+ 6. Cerrar el menu (X) y apuntar la camara al QR del celular de la puerta.
+ 7. Listo: aparece el nombre de la puerta con "Conectado" y un punto verde
+    en el boton de las tres lineas.
 
 Si el QR no se lee: subir el brillo y acercar o alejar el celular.
 El QR vence a los 3 minutos: tocar "Emparejar un celular" de nuevo.
 
 
-DURANTE EL EVENTO
------------------
+7) DURANTE EL EVENTO
+--------------------
 - Con internet todo funciona como siempre.
 - Sin internet, cada puerta consulta al celular del administrador antes de
   dejar pasar. Si el pase ya entro por otra puerta, dice:
   "Acceso denegado - Ya ingresó - Ingresó por (nombre de la puerta)".
-- Dejar el celular del administrador encendido, con la app abierta.
+- Dejar el celular del administrador encendido, con la app abierta y en
+  pantalla. Al salir de la app, el enlace entre celulares se corta y hay que
+  tocar "Reconectar" (en el menu del administrador, al lado de ese celular)
+  y repetir los pasos 4 a 6.
 - Cuando vuelve el internet: tocar "Sincronizar" en cada celular.
 
 
-SI ALGO NO FUNCIONA
--------------------
-- El menu o el boton de tres lineas no hace nada:
-  la app esta mostrando archivos viejos. Abrirla con internet, cerrarla por
-  completo y abrirla dos veces. Si sigue igual: borrar los datos del sitio
-  (Chrome > menu > Configuracion > Configuracion de sitios > el sitio >
-  Borrar datos).
+8) SI ALGO NO FUNCIONA
+----------------------
+- El boton de tres lineas no hace nada, o se ve la pantalla vieja:
+  la app esta mostrando archivos viejos. Ver seccion 4. Verificar tambien que
+  se abre con la barra final: tu-sitio/emergencia/
+- La app pide la URL del servidor:
+  no pudo leerla de la planilla. Revisar que haya internet, que la planilla
+  este compartida como "Cualquier persona con el enlace" y que PLANILLA_ID,
+  PLANILLA_HOJA y PLANILLA_CELDA (seccion 2.1) sean correctos y que en esa
+  celda haya una URL que termine en /exec.
 - Dice "Sin contacto" o "Sin enlace":
   revisar que los dos celulares esten en la misma Wi-Fi. Despues, el
-  administrador toca "Reconectar" al lado de ese celular y se repiten los
-  pasos 5 a 7.
+  administrador toca "Reconectar" y se repiten los pasos 4 a 6 de la
+  seccion 6.
 - "No se pudo conectar": puede ser una Wi-Fi que aisla los dispositivos.
   Usar el hotspot del administrador.
 - Sin internet no reconoce ningun pase: falta "Preparar Puerta" con internet,
-  o no hay un evento activo.
+  o no hay un evento activo, o pasaron mas de 14 horas.
 - Los pases de grupo no funcionan sin internet: escanear cada QR individual.
 - Si un celular pierde el enlace, sigue validando solo con sus datos. Cuando
   se reconecta avisa lo que hizo. Si el mismo pase entro por dos puertas que
   no se veian, queda marcado como ingreso repetido.
-
-
-CAMBIAR LOS ICONOS DE LA APP
-----------------------------
-Reemplazar icon-192.png (192x192) e icon-512.png (512x512) por imagenes PNG
-con el mismo nombre, y subir el numero de version en sw.js
-(por ejemplo de v8 a v9). En los celulares donde ya esta instalada la app,
-desinstalarla y volver a instalarla.
-
-
-ARCHIVOS DE LA CARPETA "Emergencia"
------------------------------------
-index.html, sw.js, red-local.js, qrgen.js, jsQR.js, manifest.json,
-icon-192.png, icon-512.png.
-Hay que subir todos juntos a la misma carpeta.
+- El monitor registra aunque B11 este vacia: ver seccion 2.4.
