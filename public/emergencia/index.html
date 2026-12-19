@@ -20,6 +20,13 @@ h1{font-size:22px;margin:0}
 h2{font-size:15px;letter-spacing:.04em;text-transform:uppercase;opacity:.8;margin:0 0 10px}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .top h1{margin-right:auto}
+.menu{position:fixed;inset:0;z-index:50}
+.menu-fondo{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.menu-in{position:absolute;top:0;right:0;bottom:0;width:min(440px,94vw);background:#12121a;border-left:1px solid rgba(255,255,255,.14);padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+.menu-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:18px}
+#menu-btn{position:relative;font-size:20px;line-height:1;padding:8px 12px}
+#menu-dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:transparent}
+#menu-dot.on{background:#4ade80}#menu-dot.mid{background:#facc15}
 .top small{display:block;font-size:13px;font-weight:400;opacity:.65}
 .bloque{background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:16px;margin-bottom:14px}
 .nota{font-size:13px;opacity:.7;margin:10px 0 0}
@@ -103,6 +110,7 @@ summary{outline:0}
     <h1>Puerta<small id="quien"></small></h1>
     <span class="chip on" id="red">En línea</span>
     <button class="sec mini" id="salir">Salir</button>
+    <button class="sec mini" id="menu-btn" type="button" aria-label="Menú">☰<i id="menu-dot"></i></button>
   </div>
 
   <div id="pista" class="pista hide">Sin conexión. Tocá <b>ACTIVAR EMERGENCIA</b> para seguir validando con los datos guardados en este celular.</div>
@@ -117,6 +125,44 @@ summary{outline:0}
     <div id="conf" class="conf hide"></div>
   </div>
 
+
+  <!-- Lector QR -->
+  <div class="bloque" id="b-cam">
+    <h2>Escanear pase</h2>
+    <video id="cam-v" playsinline muted></video>
+    <canvas id="cam-c" class="hide"></canvas>
+    <p class="nota" id="cam-msg">Apuntá la cámara al QR del pase.</p>
+    <div class="grid">
+      <button id="cam-btn" type="button">Iniciar cámara</button>
+      <button class="rojo" id="b-punto" type="button">PUNTO DE EMERGENCIA</button>
+    </div>
+    <label for="m-cod">Si la cámara no lee: pegá el link o el código del pase</label>
+    <input id="m-cod" type="text" autocomplete="off" placeholder="Link o código del pase">
+    <button class="full" id="m-ok" type="button" style="margin-top:10px">Validar</button>
+  </div>
+
+  <!-- Punto de Emergencia: solo DNI exacto -->
+  <div class="bloque hide" id="b-dni">
+    <h2>Punto de emergencia · DNI exacto</h2>
+    <input id="dni-in" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="DNI" aria-label="DNI exacto">
+    <button class="full" id="dni-buscar" type="button" style="margin-top:10px">Buscar</button>
+    <div id="fichas"></div>
+    <button class="sec full" id="dni-volver" type="button" style="margin-top:14px">Volver al escáner</button>
+  </div>
+
+  <button class="sec full" id="b-cerrar" type="button">Cerrar turno y borrar datos del celular</button>
+  <p class="nota">No cierres la app durante la emergencia. En este celular solo se guardan códigos cifrados (hashes); nunca nombres, teléfonos ni DNI.</p>
+</div>
+
+</div>
+
+<div id="v-res" class="resultado cargando hide" role="alert"><h2 id="res-t">Validando…</h2><div class="nom2" id="res-n"></div><div class="sub" id="res-s"></div><div class="mesa hide" id="res-mesa"></div><div class="sub hide" id="res-ext"></div><button id="res-sig">Siguiente</button></div>
+
+<!-- Menú lateral (☰): Red local de la puerta -->
+<div id="menu" class="menu hide">
+  <div class="menu-fondo" id="menu-x"></div>
+  <div class="menu-in">
+    <div class="menu-top"><b>Menú</b><button class="sec mini" id="menu-cerrar" type="button" aria-label="Cerrar">✕</button></div>
   <!-- Red local de la puerta: puente entre las puertas cuando no hay internet -->
   <div class="bloque" id="b-nodo">
     <h2 style="display:flex;align-items:center;gap:8px">Red local de la puerta <span class="chip off" id="nodo-chip">Sin emparejar</span></h2>
@@ -157,38 +203,8 @@ summary{outline:0}
     </details>
     <button class="sec full mini hide" id="nodo-quitar" type="button" style="margin-top:10px">Desemparejar</button>
   </div>
-
-  <!-- Lector QR -->
-  <div class="bloque" id="b-cam">
-    <h2>Escanear pase</h2>
-    <video id="cam-v" playsinline muted></video>
-    <canvas id="cam-c" class="hide"></canvas>
-    <p class="nota" id="cam-msg">Apuntá la cámara al QR del pase.</p>
-    <div class="grid">
-      <button id="cam-btn" type="button">Iniciar cámara</button>
-      <button class="rojo" id="b-punto" type="button">PUNTO DE EMERGENCIA</button>
-    </div>
-    <label for="m-cod">Si la cámara no lee: pegá el link o el código del pase</label>
-    <input id="m-cod" type="text" autocomplete="off" placeholder="Link o código del pase">
-    <button class="full" id="m-ok" type="button" style="margin-top:10px">Validar</button>
   </div>
-
-  <!-- Punto de Emergencia: solo DNI exacto -->
-  <div class="bloque hide" id="b-dni">
-    <h2>Punto de emergencia · DNI exacto</h2>
-    <input id="dni-in" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="DNI" aria-label="DNI exacto">
-    <button class="full" id="dni-buscar" type="button" style="margin-top:10px">Buscar</button>
-    <div id="fichas"></div>
-    <button class="sec full" id="dni-volver" type="button" style="margin-top:14px">Volver al escáner</button>
-  </div>
-
-  <button class="sec full" id="b-cerrar" type="button">Cerrar turno y borrar datos del celular</button>
-  <p class="nota">No cierres la app durante la emergencia. En este celular solo se guardan códigos cifrados (hashes); nunca nombres, teléfonos ni DNI.</p>
 </div>
-
-</div>
-
-<div id="v-res" class="resultado cargando hide" role="alert"><h2 id="res-t">Validando…</h2><div class="nom2" id="res-n"></div><div class="sub" id="res-s"></div><div class="mesa hide" id="res-mesa"></div><div class="sub hide" id="res-ext"></div><button id="res-sig">Siguiente</button></div>
 
 <script src="qrgen.js"></script>
 <script src="red-local.js"></script>
@@ -638,6 +654,7 @@ function nodoPintar() {
   $("#red-adm").classList.toggle("hide", !admin || (!!NODO && !hub));
   $("#red-puente").classList.toggle("hide", hub); $("#red-puente-n").classList.toggle("hide", hub); $("#red-hub").classList.toggle("hide", !hub);
   $("#red-cli").classList.toggle("hide", admin || !!NODO);
+  const dot = $("#menu-dot"); if (dot) dot.className = !NODO ? "" : (hub || nodoEstado === "ok" ? "on" : "mid");
   if (!NODO) { c.className = "chip off"; c.textContent = "Sin emparejar"; t.textContent = admin ? "Activá este celular como puente y emparejá los celulares de la puerta: sin internet, todas las puertas van a compartir quién ya ingresó." : "Emparejá este celular con el administrador para que, sin internet, todas las puertas compartan quién ya ingresó."; return; }
   const ing = hub ? hubTotales() : (nodoInfo ? (nodoInfo.eventos || []).reduce(function (a, e) { return a + (e.ing || 0); }, 0) : 0);
   const pend = nodoPendientes().length;
