@@ -31,7 +31,7 @@ y abrir siempre la app con la barra final:   tu-sitio/emergencia/
      Archivo:  index.html
      Buscar:   PLANILLA_ID
      Cambiar el texto entre comillas por el ID nuevo. Esta linea:
-       const PLANILLA_ID = "13_8cDC...", PLANILLA_HOJA = "Link", PLANILLA_CELDA = "B1";
+       const PLANILLA_ID = "13_8cDC...", PLANILLA_HOJA = "Link", PLANILLA_CELDA = "B7";
      - PLANILLA_ID     = ID de la planilla (lo que va entre /d/ y /edit en su link).
      - PLANILLA_HOJA   = nombre de la pestana donde esta la URL.
      - PLANILLA_CELDA  = celda donde esta la URL del Apps Script.
@@ -42,7 +42,7 @@ y abrir siempre la app con la barra final:   tu-sitio/emergencia/
 
 2.2  LA URL DEL APPS SCRIPT (cuando se publica una implementacion nueva)
      NO hace falta tocar la app. Cambiar la URL en la planilla:
-     hoja "Link", celda B1. Tiene que terminar en /exec.
+     hoja "Link", celda B7. Tiene que terminar en /exec.
      Los celulares la toman solos la proxima vez que abren la app con internet.
      (Si un celular no la toma: borrar los datos del sitio en ese celular.)
 
