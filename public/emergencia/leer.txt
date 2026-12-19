@@ -1,1 +1,98 @@
-hola
+CHRONOS - RED LOCAL DE LA PUERTA
+================================
+
+PARA QUE SIRVE
+Cuando se cae el internet, los celulares de las puertas siguen validando y se
+avisan entre ellos, para que el mismo pase NO entre dos veces.
+El puente es el celular del administrador. No hace falta PC.
+
+
+ANTES DEL EVENTO (con internet)
+-------------------------------
+1. Abrir siempre la app con la barra final:   tu-sitio/emergencia/
+   (con la barra "/" al final. Sin la barra, la app no carga bien).
+2. En TODOS los celulares: entrar a la app y tocar "Preparar Puerta".
+   Arriba tiene que decir "Puerta lista" y un numero de codigos mayor que 0.
+   Si dice 0 codigos, no hay un evento activo con invitados.
+3. Conectar TODOS los celulares a la MISMA Wi-Fi:
+   - la Wi-Fi del lugar (aunque no tenga internet), o
+   - el hotspot del celular del administrador (los demas se conectan una vez
+     y la red queda guardada).
+4. En todos los celulares:
+   - Datos moviles APAGADOS.
+   - Si Android avisa "esta red no tiene internet", elegir "Mantener conexion".
+   - Apagar "Cambiar a datos moviles automaticamente".
+   - Pantalla encendida y la app abierta.
+
+
+ARMAR LA RED (se hace una sola vez por celular)
+-----------------------------------------------
+Hacen falta dos celulares, uno al lado del otro.
+Se hace con DOS QR: uno de ida y otro de vuelta.
+
+CELULAR DEL ADMINISTRADOR (entra con su correo de administrador)
+ 1. Tocar el boton de las tres lineas (arriba a la derecha).
+ 2. En "Red local de la puerta", tocar "Usar este celular como puente".
+    (Solo la primera vez.)
+ 3. Tocar "Emparejar un celular". Aparece un QR. Dejarlo en pantalla.
+
+CELULAR DE LA PUERTA
+ 4. Entrar a la app. Tocar las tres lineas y escribir el nombre
+    (por ejemplo "Puerta 2").
+ 5. Cerrar el menu (X), tocar "Iniciar camara" y apuntar al QR del
+    administrador, como si fuera un pase.
+ 6. Se abre el menu con OTRO QR. Dejarlo en pantalla.
+
+CELULAR DEL ADMINISTRADOR OTRA VEZ
+ 7. Cerrar el menu (X) y apuntar la camara al QR del celular de la puerta.
+ 8. Listo: en el menu aparece el nombre de la puerta con "Conectado".
+    En la barra, el boton de las tres lineas muestra un punto verde.
+
+Si el QR no se lee: subir el brillo y acercar o alejar el celular.
+El QR vence a los 3 minutos: tocar "Emparejar un celular" de nuevo.
+
+
+DURANTE EL EVENTO
+-----------------
+- Con internet todo funciona como siempre.
+- Sin internet, cada puerta consulta al celular del administrador antes de
+  dejar pasar. Si el pase ya entro por otra puerta, dice:
+  "Acceso denegado - Ya ingresó - Ingresó por (nombre de la puerta)".
+- Dejar el celular del administrador encendido, con la app abierta.
+- Cuando vuelve el internet: tocar "Sincronizar" en cada celular.
+
+
+SI ALGO NO FUNCIONA
+-------------------
+- El menu o el boton de tres lineas no hace nada:
+  la app esta mostrando archivos viejos. Abrirla con internet, cerrarla por
+  completo y abrirla dos veces. Si sigue igual: borrar los datos del sitio
+  (Chrome > menu > Configuracion > Configuracion de sitios > el sitio >
+  Borrar datos).
+- Dice "Sin contacto" o "Sin enlace":
+  revisar que los dos celulares esten en la misma Wi-Fi. Despues, el
+  administrador toca "Reconectar" al lado de ese celular y se repiten los
+  pasos 5 a 7.
+- "No se pudo conectar": puede ser una Wi-Fi que aisla los dispositivos.
+  Usar el hotspot del administrador.
+- Sin internet no reconoce ningun pase: falta "Preparar Puerta" con internet,
+  o no hay un evento activo.
+- Los pases de grupo no funcionan sin internet: escanear cada QR individual.
+- Si un celular pierde el enlace, sigue validando solo con sus datos. Cuando
+  se reconecta avisa lo que hizo. Si el mismo pase entro por dos puertas que
+  no se veian, queda marcado como ingreso repetido.
+
+
+CAMBIAR LOS ICONOS DE LA APP
+----------------------------
+Reemplazar icon-192.png (192x192) e icon-512.png (512x512) por imagenes PNG
+con el mismo nombre, y subir el numero de version en sw.js
+(por ejemplo de v8 a v9). En los celulares donde ya esta instalada la app,
+desinstalarla y volver a instalarla.
+
+
+ARCHIVOS DE LA CARPETA "Emergencia"
+-----------------------------------
+index.html, sw.js, red-local.js, qrgen.js, jsQR.js, manifest.json,
+icon-192.png, icon-512.png.
+Hay que subir todos juntos a la misma carpeta.
