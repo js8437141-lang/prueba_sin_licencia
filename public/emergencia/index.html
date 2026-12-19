@@ -75,10 +75,16 @@ summary{outline:0}
 <body>
 <div class="w">
 
-<!-- Configuración inicial (solo si falta la URL del servidor) -->
+<!-- Buscando la URL del servidor en la planilla -->
+<div id="v-carga" class="hide">
+  <div class="bloque"><h1>Chronos · Puerta</h1><p class="nota">Buscando el servidor…</p></div>
+</div>
+
+<!-- Configuración manual (solo si no se pudo leer la URL de la planilla) -->
 <div id="v-cfg" class="hide">
   <div class="bloque">
     <h1>Configuración</h1>
+    <p class="nota hide" id="cfg-aviso" style="color:#fde68a"></p>
     <p class="nota">Pegá la URL del servidor: la de Apps Script (termina en <b>/exec</b>) o la de Vercel (<b>https://tu-app.vercel.app/escaner</b>). Se guarda en este celular.</p>
     <label for="cfg-url">URL del servidor (Apps Script o Vercel)</label>
     <input id="cfg-url" type="url" placeholder="https://tu-app.vercel.app/escaner" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -215,18 +221,42 @@ summary{outline:0}
    ============================================================ */
 const API_URL = "";
 
+/* La URL del Apps Script se lee sola de la planilla de configuración: celda B1 de la hoja "Link".
+   Esa planilla tiene que estar compartida como «Cualquier persona con el enlace: Lector». Si no se puede leer, la app pide la URL a mano. */
+const PLANILLA_ID = "13_8cDCsEH9KxYBGxD-xry_ejXEt1Ez6-iqRxlCJYn80", PLANILLA_HOJA = "Link", PLANILLA_CELDA = "B1";
+
 const $ = function (s) { return document.querySelector(s); };
 const esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 4200); }
 function fHora(iso) { const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(iso || ""); return m ? m[3] + "/" + m[2] + " " + m[4] + ":" + m[5] : "—"; }
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
-function mostrar(id) { ["v-cfg", "v-login", "v-main"].forEach(function (v) { $("#" + v).classList.toggle("hide", v !== id); }); }
+function mostrar(id) { ["v-carga", "v-cfg", "v-login", "v-main"].forEach(function (v) { $("#" + v).classList.toggle("hide", v !== id); }); }
 
 if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 
 /* ---------- Llamadas al servidor (POST como text/plain: no necesita permisos CORS previos) ----------
    Sirve con la URL del Apps Script (/exec) o con la de Vercel (/escaner), que reenvía al Apps Script. */
 function apiUrl() { return API_URL || ls("chronos_api") || ""; }
+/* Lee B1 de la planilla (gviz, CSV). Solo acepta una URL https://script.google.com/.../exec; cualquier otra cosa (p. ej. la página de "pedir acceso") se descarta. */
+function urlDePlanilla(hoja) {
+  const u = "https://docs.google.com/spreadsheets/d/" + PLANILLA_ID + "/gviz/tq?tqx=out:csv&headers=0&range=" + PLANILLA_CELDA + (hoja ? "&sheet=" + encodeURIComponent(hoja) : "");
+  const ctl = typeof AbortController === "function" ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 7000);
+  return fetch(u, { cache: "no-store", signal: ctl ? ctl.signal : undefined })
+    .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.text(); })
+    .then(function (txt) {
+      clearTimeout(t);
+      const v = String(txt).trim().replace(/^"([\s\S]*)"$/, "$1").replace(/""/g, '"').trim();
+      return /^https:\/\/script\.google\.com\/[^\s"]+\/exec$/.test(v) ? v : "";
+    })
+    .catch(function () { clearTimeout(t); return ""; });
+}
+function buscarUrlServidor() {
+  if (API_URL) return Promise.resolve(API_URL);
+  return urlDePlanilla(PLANILLA_HOJA).then(function (v) { return v || urlDePlanilla(""); }).then(function (v) {
+    if (v && v !== ls("chronos_api")) { ls("chronos_api", v); idbGuardarCfg(); }
+    return v;
+  });
+}
 function api(fn) {
   const args = Array.prototype.slice.call(arguments, 1);
   return fetch(apiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: fn, args: args }), redirect: "follow" })
@@ -243,8 +273,17 @@ let Auth = { tok: "", rol: "", nombre: "", email: "" };
 const MODO = "escaner";
 function guardarSesion() { ls("chronos_pwa_ses", JSON.stringify(Auth)); }
 function entrar() { mostrar("v-main"); $("#quien").textContent = (Auth.nombre || Auth.email) + (Auth.rol === "admin" ? " · Administrador" : " · Empleado"); redIniciarUI(); emgIniciar(); nodoIniciar(); }
-function arrancar() {
-  if (!apiUrl()) { mostrar("v-cfg"); return; }
+function arrancar(recienLeida) {
+  if (!apiUrl()) {   // primera vez en este celular: la URL se lee de la planilla (queda guardada para usar sin internet)
+    mostrar("v-carga");
+    buscarUrlServidor().then(function (v) {
+      if (v) { arrancar(true); return; }
+      const a = $("#cfg-aviso"); a.textContent = "No se pudo leer la URL del servidor de la planilla. Revisá que haya internet y que la planilla esté compartida como «Cualquier persona con el enlace». Mientras tanto podés pegarla a mano."; a.classList.remove("hide");
+      mostrar("v-cfg");
+    });
+    return;
+  }
+  if (!recienLeida && !API_URL && navigator.onLine !== false) buscarUrlServidor();   // si cambió la URL en la planilla, se actualiza sola (no frena el arranque)
   let s = null; try { s = JSON.parse(ls("chronos_pwa_ses") || "null"); } catch (e) {}
   if (!s || !s.tok) { pantallaLogin(); return; }
   Auth = s;
