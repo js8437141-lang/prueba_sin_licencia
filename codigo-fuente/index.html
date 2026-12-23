@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c5221f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Chronos · Puerta</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#0b0b10;color:#fff;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{padding:max(14px,env(safe-area-inset-top)) 14px max(30px,env(safe-area-inset-bottom))}
+.hide{display:none!important}
+.w{max-width:560px;margin:0 auto}
+h1{font-size:22px;margin:0}
+h2{font-size:15px;letter-spacing:.04em;text-transform:uppercase;opacity:.8;margin:0 0 10px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.top h1{margin-right:auto}
+.menu{position:fixed;inset:0;z-index:50}
+.menu-fondo{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.menu-in{position:absolute;top:0;right:0;bottom:0;width:min(440px,94vw);background:#12121a;border-left:1px solid rgba(255,255,255,.14);padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+.menu-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:18px}
+#menu-btn{position:relative;font-size:20px;line-height:1;padding:8px 12px}
+#menu-dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:transparent}
+#menu-dot.on{background:#4ade80}#menu-dot.mid{background:#facc15}
+.top small{display:block;font-size:13px;font-weight:400;opacity:.65}
+.bloque{background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:16px;margin-bottom:14px}
+.nota{font-size:13px;opacity:.7;margin:10px 0 0}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 16px;min-height:46px;font-weight:600;background:#fff;color:#111}
+button:disabled{opacity:.5}
+button.sec{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.3)}
+button.rojo{background:#c5221f;color:#fff}
+button.mini{min-height:34px;padding:6px 12px;font-size:14px}
+.full{width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.grid .full{grid-column:1/-1}
+input{width:100%;font:inherit;padding:13px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.28);color:#fff}
+input::placeholder{color:rgba(255,255,255,.45)}
+label{display:block;font-size:14px;opacity:.8;margin:12px 0 6px}
+.chip{padding:3px 10px;border-radius:99px;font-weight:700;font-size:12.5px;white-space:nowrap}
+.chip.on{background:rgba(34,197,94,.25);color:#b7f7cd}.chip.off{background:rgba(239,68,68,.3);color:#ffc5c2}
+#emg-act{min-height:56px;font-size:17px;letter-spacing:.03em;background:#c5221f;color:#fff;width:100%}
+#emg-act.on{background:#fff;color:#c5221f;animation:p 1.6s infinite}
+@keyframes p{50%{box-shadow:0 0 0 6px rgba(239,68,68,.35)}}
+.pista{background:rgba(239,68,68,.18);border:1px solid rgba(239,68,68,.5);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+#cam-v{width:100%;border-radius:16px;background:#000;max-height:44vh;object-fit:cover}
+.ficha{border-radius:16px;padding:16px;margin-top:12px;text-align:center}
+.ficha.ok{background:#0b7a3e}.ficha.mal{background:#c5221f}
+.ficha .ini{font-size:38px;font-weight:800;line-height:1.1;letter-spacing:.03em}
+.ficha .sub{font-size:16px;margin-top:6px}
+.ficha button{margin-top:12px;width:100%}
+#dni-in{font-size:30px;letter-spacing:.08em;text-align:center}
+.conf{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.45);border-radius:14px;padding:12px 14px;margin-top:10px;font-size:14px}
+.conf ul{margin:6px 0 0;padding-left:18px}
+.resultado{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+.resultado.ok{background:#0b7a3e}.resultado.mal{background:#c5221f}.resultado.cargando{background:#101828}
+.resultado h2{font-size:clamp(34px,10vw,60px);line-height:1.05;text-transform:none;letter-spacing:0;opacity:1;margin:0}
+.resultado .nom2{font-size:clamp(22px,6vw,32px);font-weight:700;margin-top:16px}
+.resultado .sub{font-size:18px;margin-top:8px;opacity:.92}
+.resultado .mesa{font-size:clamp(44px,15vw,90px);font-weight:800;margin-top:20px;background:rgba(255,255,255,.22);padding:8px 28px;border-radius:22px}
+.resultado button{margin-top:26px;min-width:180px}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#111;padding:11px 16px;border-radius:12px;z-index:99;max-width:92vw;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.chip.mid{background:rgba(250,204,21,.25);color:#fde68a}
+.qrbox{background:#fff;border-radius:14px;padding:8px;width:min(320px,100%);margin:10px auto}.qrbox svg{width:100%;height:auto;display:block}
+.dev{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}
+.dev .acc{display:flex;gap:6px;flex-shrink:0}
+summary{outline:0}
+.err{background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.5);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="w">
+
+<!-- Buscando la URL del servidor en la planilla -->
+<div id="v-carga" class="hide">
+  <div class="bloque"><h1>Chronos · Puerta</h1><p class="nota">Buscando el servidor…</p></div>
+</div>
+
+<!-- Configuración manual (solo si no se pudo leer la URL de la planilla) -->
+<div id="v-cfg" class="hide">
+  <div class="bloque">
+    <h1>Configuración</h1>
+    <p class="nota hide" id="cfg-aviso" style="color:#fde68a"></p>
+    <p class="nota">Pegá la URL del servidor: la de Apps Script (termina en <b>/exec</b>) o la de Vercel (<b>https://tu-app.vercel.app/escaner</b>). Se guarda en este celular.</p>
+    <label for="cfg-url">URL del servidor (Apps Script o Vercel)</label>
+    <input id="cfg-url" type="url" placeholder="https://tu-app.vercel.app/escaner" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="full" id="cfg-ok" style="margin-top:14px">Guardar</button>
+    <button class="sec full hide" id="cfg-cancel" type="button" style="margin-top:10px">Cancelar</button>
+  </div>
+</div>
+
+<!-- Ingreso por correo -->
+<div id="v-login" class="hide">
+  <div class="bloque">
+    <h1>Chronos · Puerta</h1>
+    <p class="nota" style="margin-top:4px">Ingresá con tu correo. Te enviamos un código para confirmar que es tuyo.</p>
+    <form id="f-login" autocomplete="off">
+      <div id="lg-p1"><label for="lg-mail">Tu correo (Gmail)</label><input id="lg-mail" type="email" inputmode="email" autocomplete="email"></div>
+      <div id="lg-p2" class="hide"><label for="lg-cod" id="lg-cod-t">Código del correo o código de acceso</label><input id="lg-cod" type="text" maxlength="12" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false">
+        <button type="button" class="sec mini" id="lg-atras" style="margin-top:10px">Cambiar correo</button></div>
+      <div id="lg-err" class="err hide"></div>
+      <button class="full" id="lg-ok" type="submit" style="margin-top:14px">Enviar código</button>
+      <button class="sec full" id="lg-tengo" type="button" style="margin-top:10px">Ya tengo un código de acceso</button>
+      <button class="sec full mini" id="lg-cfg" type="button" style="margin-top:10px">Cambiar URL del servidor</button>
+    </form>
+  </div>
+</div>
+
+<!-- Puerta -->
+<div id="v-main" class="hide">
+  <div class="top">
+    <h1>Puerta<small id="quien"></small></h1>
+    <span class="chip on" id="red">En línea</span>
+    <button class="sec mini" id="salir">Salir</button>
+    <button class="sec mini" id="menu-btn" type="button" aria-label="Menú">☰<i id="menu-dot"></i></button>
+  </div>
+
+  <div id="pista" class="pista hide">Sin conexión. Tocá <b>ACTIVAR EMERGENCIA</b> para seguir validando con los datos guardados en este celular.</div>
+
+  <div class="bloque">
+    <p class="nota" id="ayuda" style="margin:0 0 12px"></p>
+    <button id="emg-act" type="button">🚨 ACTIVAR EMERGENCIA</button>
+    <div class="grid">
+      <button class="sec" id="b-prep" type="button">Preparar Puerta</button>
+      <button class="sec" id="b-sync" type="button">Sincronizar (0)</button>
+    </div>
+    <div id="conf" class="conf hide"></div>
+  </div>
+
+
+  <!-- Lector QR -->
+  <div class="bloque" id="b-cam">
+    <h2>Escanear pase</h2>
+    <video id="cam-v" playsinline muted></video>
+    <canvas id="cam-c" class="hide"></canvas>
+    <p class="nota" id="cam-msg">Apuntá la cámara al QR del pase.</p>
+    <div class="grid">
+      <button id="cam-btn" type="button">Iniciar cámara</button>
+      <button class="rojo" id="b-punto" type="button">PUNTO DE EMERGENCIA</button>
+    </div>
+    <label for="m-cod">Si la cámara no lee: pegá el link o el código del pase</label>
+    <input id="m-cod" type="text" autocomplete="off" placeholder="Link o código del pase">
+    <button class="full" id="m-ok" type="button" style="margin-top:10px">Validar</button>
+  </div>
+
+  <!-- Punto de Emergencia: solo DNI exacto -->
+  <div class="bloque hide" id="b-dni">
+    <h2>Punto de emergencia · DNI exacto</h2>
+    <input id="dni-in" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="DNI" aria-label="DNI exacto">
+    <button class="full" id="dni-buscar" type="button" style="margin-top:10px">Buscar</button>
+    <div id="fichas"></div>
+    <button class="sec full" id="dni-volver" type="button" style="margin-top:14px">Volver al escáner</button>
+  </div>
+
+  <button class="sec full" id="b-cerrar" type="button">Cerrar turno y borrar datos del celular</button>
+  <p class="nota">No cierres la app durante la emergencia. En este celular solo se guardan códigos cifrados (hashes); nunca nombres, teléfonos ni DNI.</p>
+</div>
+
+</div>
+
+<div id="v-res" class="resultado cargando hide" role="alert"><h2 id="res-t">Validando…</h2><div class="nom2" id="res-n"></div><div class="sub" id="res-s"></div><div class="mesa hide" id="res-mesa"></div><div class="sub hide" id="res-ext"></div><button id="res-sig">Siguiente</button></div>
+
+<!-- Menú lateral (☰): Red local de la puerta -->
+<div id="menu" class="menu hide">
+  <div class="menu-fondo" id="menu-x"></div>
+  <div class="menu-in">
+    <div class="menu-top"><b>Menú</b><button class="sec mini" id="menu-cerrar" type="button" aria-label="Cerrar">✕</button></div>
+  <!-- Red local de la puerta: puente entre las puertas cuando no hay internet -->
+  <div class="bloque" id="b-nodo">
+    <h2 style="display:flex;align-items:center;gap:8px">Red local de la puerta <span class="chip off" id="nodo-chip">Sin emparejar</span></h2>
+    <p class="nota" id="nodo-txt" style="margin:0"></p>
+    <label for="nodo-nom">Nombre de esta puerta</label>
+    <input id="nodo-nom" type="text" maxlength="30" placeholder="Ej.: Puerta 2" autocomplete="off">
+
+    <!-- Administrador: este celular es el puente y empareja a los demás -->
+    <div id="red-adm" class="hide">
+      <button class="full" id="red-puente" type="button" style="margin-top:12px">Usar este celular como puente</button>
+      <p class="nota" id="red-puente-n">Los celulares de la puerta se enlazan con este, por la Wi-Fi local (aunque no tenga internet), y consultan acá antes de dejar pasar a alguien. Dejá este celular encendido y con la pantalla activa.</p>
+      <div id="red-hub" class="hide">
+        <button class="full" id="red-emp" type="button" style="margin-top:12px">Emparejar un celular</button>
+        <div id="red-lista"></div>
+        <div id="red-conf" class="conf hide"></div>
+        <button class="sec full mini" id="red-dejar" type="button" style="margin-top:10px">Dejar de ser el puente</button>
+      </div>
+    </div>
+
+    <!-- Celular de puerta: se empareja leyendo el QR del administrador -->
+    <div id="red-cli" class="hide">
+      <p class="nota">Para emparejar: el administrador toca «Emparejar un celular» en su pantalla. Vos apuntás la cámara de abajo a ese QR y después le mostrás el QR que aparece acá.</p>
+    </div>
+
+    <div id="red-qr-b" class="hide">
+      <p class="nota" id="red-qr-t"></p>
+      <div id="red-qr" class="qrbox"></div>
+      <button class="sec full mini" id="red-qr-x" type="button">Cancelar</button>
+    </div>
+
+    <details id="nodo-pc" style="margin-top:12px">
+      <summary class="nota" style="cursor:pointer">Usar una PC como nodo (opcional)</summary>
+      <div id="nodo-sin">
+        <p class="nota">Apuntá la cámara de abajo al QR del panel de la PC, o pegá acá el código que muestra el panel.</p>
+        <input id="nodo-man" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="CHRONOSNODO|https://…|123456|…">
+        <button class="sec full" id="nodo-emp" type="button" style="margin-top:10px">Emparejar</button>
+      </div>
+    </details>
+    <button class="sec full mini hide" id="nodo-quitar" type="button" style="margin-top:10px">Desemparejar</button>
+  </div>
+  </div>
+</div>
+
+<script src="qrgen.js"></script>
+<script src="red-local.js"></script>
+<script>
+/* ============================================================
+   CONFIGURACIÓN: podés pegar acá la URL del servidor (Apps Script /exec o Vercel /escaner).
+   Si la dejás vacía, la app te la pide la primera vez y la guarda en el celular.
+   ============================================================ */
+const API_URL = "";
+
+/* La URL del Apps Script se lee sola de la planilla de configuración: celda B1 de la hoja "Link".
+   Esa planilla tiene que estar compartida como «Cualquier persona con el enlace: Lector». Si no se puede leer, la app pide la URL a mano. */
+const PLANILLA_ID = "13_8cDCsEH9KxYBGxD-xry_ejXEt1Ez6-iqRxlCJYn80", PLANILLA_HOJA = "Link", PLANILLA_CELDA = "B1";
+
+const $ = function (s) { return document.querySelector(s); };
+const esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 4200); }
+function fHora(iso) { const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(iso || ""); return m ? m[3] + "/" + m[2] + " " + m[4] + ":" + m[5] : "—"; }
+function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+function mostrar(id) { ["v-carga", "v-cfg", "v-login", "v-main"].forEach(function (v) { $("#" + v).classList.toggle("hide", v !== id); }); }
+
+if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+
+/* ---------- Llamadas al servidor (POST como text/plain: no necesita permisos CORS previos) ----------
+   Sirve con la URL del Apps Script (/exec) o con la de Vercel (/escaner), que reenvía al Apps Script. */
+function apiUrl() { return API_URL || ls("chronos_api") || ""; }
+/* Lee B1 de la planilla (gviz, CSV). Solo acepta una URL https://script.google.com/.../exec; cualquier otra cosa (p. ej. la página de "pedir acceso") se descarta. */
+function urlDePlanilla(hoja) {
+  const u = "https://docs.google.com/spreadsheets/d/" + PLANILLA_ID + "/gviz/tq?tqx=out:csv&headers=0&range=" + PLANILLA_CELDA + (hoja ? "&sheet=" + encodeURIComponent(hoja) : "");
+  const ctl = typeof AbortController === "function" ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 7000);
+  return fetch(u, { cache: "no-store", signal: ctl ? ctl.signal : undefined })
+    .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.text(); })
+    .then(function (txt) {
+      clearTimeout(t);
+      const v = String(txt).trim().replace(/^"([\s\S]*)"$/, "$1").replace(/""/g, '"').trim();
+      return /^https:\/\/script\.google\.com\/[^\s"]+\/exec$/.test(v) ? v : "";
+    })
+    .catch(function () { clearTimeout(t); return ""; });
+}
+function buscarUrlServidor() {
+  if (API_URL) return Promise.resolve(API_URL);
+  return urlDePlanilla(PLANILLA_HOJA).then(function (v) { return v || urlDePlanilla(""); }).then(function (v) {
+    if (v && v !== ls("chronos_api")) { ls("chronos_api", v); idbGuardarCfg(); }
+    return v;
+  });
+}
+function api(fn) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  return fetch(apiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: fn, args: args }), redirect: "follow" })
+    .then(function (r) { return r.text(); })
+    .then(function (t) {
+      let j; try { j = JSON.parse(t); } catch (e) { throw new Error("El servidor no devolvió JSON. Revisá la URL configurada."); }
+      if (!j || !j.ok) throw new Error((j && j.error) || "Error del servidor");
+      return j.d;
+    });
+}
+
+/* ---------- Sesión ---------- */
+let Auth = { tok: "", rol: "", nombre: "", email: "" };
+const MODO = "escaner";
+function guardarSesion() { ls("chronos_pwa_ses", JSON.stringify(Auth)); }
+function entrar() { mostrar("v-main"); $("#quien").textContent = (Auth.nombre || Auth.email) + (Auth.rol === "admin" ? " · Administrador" : " · Empleado"); redIniciarUI(); emgIniciar(); nodoIniciar(); }
+function arrancar(recienLeida) {
+  if (!apiUrl()) {   // primera vez en este celular: la URL se lee de la planilla (queda guardada para usar sin internet)
+    mostrar("v-carga");
+    buscarUrlServidor().then(function (v) {
+      if (v) { arrancar(true); return; }
+      const a = $("#cfg-aviso"); a.textContent = "No se pudo leer la URL del servidor de la planilla. Revisá que haya internet y que la planilla esté compartida como «Cualquier persona con el enlace». Mientras tanto podés pegarla a mano."; a.classList.remove("hide");
+      mostrar("v-cfg");
+    });
+    return;
+  }
+  if (!recienLeida && !API_URL && navigator.onLine !== false) buscarUrlServidor();   // si cambió la URL en la planilla, se actualiza sola (no frena el arranque)
+  let s = null; try { s = JSON.parse(ls("chronos_pwa_ses") || "null"); } catch (e) {}
+  if (!s || !s.tok) { pantallaLogin(); return; }
+  Auth = s;
+  api("accesoSesion", Auth.tok).then(function (r) { Auth.rol = r.rol; Auth.nombre = r.nombre; Auth.email = r.email; guardarSesion(); entrar(); })
+    .catch(function (x) {
+      if (/sesi[oó]n|acceso|permiso/i.test(x.message)) { ls("chronos_pwa_ses", null); pantallaLogin(); }
+      else entrar();   // sin internet: entra con la sesión guardada (es justamente para eso)
+    });
+}
+function pantallaLogin() {
+  mostrar("v-login"); $("#lg-p1").classList.remove("hide"); $("#lg-p2").classList.add("hide"); $("#lg-err").classList.add("hide");
+  $("#lg-ok").textContent = "Enviar código"; $("#lg-ok").disabled = false; $("#lg-tengo").classList.remove("hide");
+  $("#lg-mail").value = ls("chronos_mail") || "";
+}
+let paso2 = false;
+function pasoCodigo(t) { paso2 = true; $("#lg-p1").classList.add("hide"); $("#lg-p2").classList.remove("hide"); $("#lg-ok").textContent = "Entrar"; $("#lg-tengo").classList.add("hide"); $("#lg-cod-t").textContent = t; $("#lg-cod").value = ""; $("#lg-cod").focus(); }
+function errLogin(t) { const e = $("#lg-err"); e.textContent = t; e.classList.toggle("hide", !t); }
+/* Acepta Apps Script (.../exec) o una URL https de Vercel (.../escaner). Se quita la barra final para que el POST no sea redirigido. */
+function normalizarUrl(t) {
+  t = String(t || "").trim(); if (!t) return "";
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = "https://" + t;
+  let u; try { u = new URL(t); } catch (e) { return ""; }
+  const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+  if (u.protocol !== "https:" && !(local && u.protocol === "http:")) return "";
+  if (!u.hostname || (u.hostname.indexOf(".") < 0 && !local)) return "";
+  return t.replace(/\/+$/, "");
+}
+$("#cfg-ok").addEventListener("click", function () {
+  const u = normalizarUrl($("#cfg-url").value);
+  if (!u) { toast("Pegá una URL https válida (Apps Script o Vercel)."); return; }
+  ls("chronos_api", u); idbGuardarCfg(); arrancar();
+});
+$("#cfg-cancel").addEventListener("click", function () { $("#cfg-cancel").classList.add("hide"); arrancar(); });
+$("#lg-cfg").addEventListener("click", function () {
+  $("#cfg-url").value = apiUrl(); $("#cfg-cancel").classList.remove("hide"); mostrar("v-cfg");
+});
+$("#lg-atras").addEventListener("click", function () { paso2 = false; pantallaLogin(); });
+$("#lg-tengo").addEventListener("click", function () {
+  const m = $("#lg-mail").value.trim(); if (!m) { errLogin("Primero escribí tu correo."); return; } errLogin(""); pasoCodigo("Tu código de acceso");
+});
+$("#f-login").addEventListener("submit", function (e) {
+  e.preventDefault(); errLogin("");
+  const mail = $("#lg-mail").value.trim().toLowerCase(), b = $("#lg-ok"); b.disabled = true;
+  if (!paso2) {
+    api("accesoSolicitarCodigo", mail, "", MODO).then(function () { ls("chronos_mail", mail); pasoCodigo("Código que te llegó al correo"); })
+      .catch(function (x) { errLogin(x.message === "Failed to fetch" ? "Sin conexión. Para ingresar la primera vez hace falta internet." : x.message); }).then(function () { b.disabled = false; });
+  } else {
+    api("accesoVerificarCodigo", mail, $("#lg-cod").value, MODO).then(function (r) { ls("chronos_mail", mail); Auth = { tok: r.tok, rol: r.rol, nombre: r.nombre, email: r.email }; guardarSesion(); paso2 = false; entrar(); })
+      .catch(function (x) { errLogin(x.message); }).then(function () { b.disabled = false; });
+  }
+});
+function falla(x, silencio) {
+  if (/Sesión vencida|sesion vencida/i.test(x.message)) { ls("chronos_pwa_ses", null); pantallaLogin(); }
+  else if (!silencio) toast(x.message);
+}
+
+/* =====================================================================
+   EMERGENCIA — mismo funcionamiento que en Apps Script
+   Capa 1: validación sin conexión con HASHES (SHA-256 salado) + cola de pendientes + sincronización en lote.
+   Capa 2: búsqueda por DNI exacto (sin listas ni autocompletado).
+   ===================================================================== */
+const EMG_KEY = "chronos_emg_v1", EMG_TTL_MS = 14 * 3600 * 1000, EMG_LIMITE_MS = 4000;
+let EMG = { activo: false, pk: null, cola: [], quien: "", skew: 0, off: 0 };
+let MAPQ = new Map(), MAPD = new Map(), emgSinc = false, emgPrep = false, emgTimers = [];
+let camStream = null, camTimer = null, camDet = null, camUlt = "", camUltT = 0;
+let emgFichas = [], emgDniActual = "", pasivoTimer = null, pasivoOff = false, wl = null;
+
+/* ---------- Respaldo para sincronizar con la app CERRADA ----------
+   La cola y la sesión se copian a IndexedDB (el service worker no puede leer localStorage).
+   Con "Background Sync" el navegador despierta al service worker apenas hay red y este envía los ingresos pendientes. */
+const IDB_N = "chronos-puerta", IDB_S = "kv";
+function idbAbrir() {
+  return new Promise(function (ok, ko) {
+    if (!window.indexedDB) { ko(new Error("sin indexedDB")); return; }
+    const r = indexedDB.open(IDB_N, 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore(IDB_S); };
+    r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ko(r.error); };
+  });
+}
+function idbPedirSync() {
+  if (!EMG.cola.length || !("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.ready.then(function (reg) { if (reg.sync) return reg.sync.register("chronos-sync"); }).catch(function () {});
+}
+function idbGuardarCfg() {
+  return idbAbrir().then(function (db) {
+    return new Promise(function (ok) {
+      const tx = db.transaction(IDB_S, "readwrite");
+      if (Auth.tok && apiUrl()) tx.objectStore(IDB_S).put({ api: apiUrl(), tok: Auth.tok }, "cfg");
+      tx.oncomplete = ok; tx.onerror = ok; tx.onabort = ok;
+    });
+  }).catch(function () {});
+}
+function idbEspejo() {   // copia sesión + cola (sin lo que el service worker ya envió) y pide la sincronización en segundo plano
+  return idbAbrir().then(function (db) {
+    return new Promise(function (ok) {
+      const tx = db.transaction(IDB_S, "readwrite"), s = tx.objectStore(IDB_S);
+      if (Auth.tok && apiUrl()) s.put({ api: apiUrl(), tok: Auth.tok }, "cfg");
+      s.get("hechos").onsuccess = function (e) {
+        const h = {}; (e.target.result || []).forEach(function (i) { h[i] = 1; });
+        s.put(EMG.cola.filter(function (it) { return !h[it.id]; }), "cola");
+      };
+      tx.oncomplete = ok; tx.onerror = ok; tx.onabort = ok;
+    });
+  }).then(idbPedirSync).catch(function () {});
+}
+function idbLimpiar(conSesion) {
+  return idbAbrir().then(function (db) {
+    return new Promise(function (ok) {
+      const tx = db.transaction(IDB_S, "readwrite"), s = tx.objectStore(IDB_S);
+      s.delete("cola"); s.delete("hechos"); s.delete("conf"); if (conSesion) { s.delete("cfg"); s.delete("hub"); }
+      tx.oncomplete = ok; tx.onerror = ok; tx.onabort = ok;
+    });
+  }).catch(function () {});
+}
+/* Trae lo que el service worker sincronizó mientras la app estaba cerrada: lo saca de la cola local y muestra conflictos. */
+function emgReconciliar() {
+  return idbAbrir().then(function (db) {
+    return new Promise(function (ok) {
+      const tx = db.transaction(IDB_S, "readwrite"), s = tx.objectStore(IDB_S); let h = [], c = [];
+      s.get("hechos").onsuccess = function (e) { h = e.target.result || []; };
+      s.get("conf").onsuccess = function (e) { c = e.target.result || []; if (c.length) s.delete("conf"); };
+      tx.oncomplete = function () { ok({ h: h, c: c }); }; tx.onerror = tx.onabort = function () { ok({ h: [], c: [] }); };
+    });
+  }).then(function (r) {
+    if (r.h.length) {
+      const m = {}; r.h.forEach(function (i) { m[i] = 1; });
+      const antes = EMG.cola.length; EMG.cola = EMG.cola.filter(function (it) { return !m[it.id]; });
+      if (EMG.cola.length !== antes) { emgGuardar(); emgPintar(); }
+    }
+    if (r.c.length) emgMostrarConf(r.c);
+  }).catch(function () {});
+}
+function emgMostrarConf(conf) {
+  const c = $("#conf");
+  c.innerHTML = "<b>" + conf.length + " ingreso(s) con conflicto</b> (ya estaban registrados u otro motivo). Avisá al coordinador:<ul>" +
+    conf.map(function (x) { return "<li>" + esc(x.iniciales || "Sin identificar") + " · " + esc(x.motivo) + (x.hora ? " · ingresó " + esc(fHora(x.hora)) : "") + "</li>"; }).join("") + "</ul>";
+  c.classList.remove("hide");
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.tipo === "chronos-hechos") emgReconciliar(); });
+
+function conTimeout(p, ms) {
+  return new Promise(function (ok, ko) {
+    const t = setTimeout(function () { ko(new Error("__tiempo__")); }, ms);
+    p.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); ko(e); });
+  });
+}
+function sha(txt) {
+  if (!window.crypto || !crypto.subtle) return Promise.reject(new Error("Este navegador no permite el modo sin conexión."));
+  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt)).then(function (b) {
+    return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+  });
+}
+function normDoc(s) { return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+function extraerToken(c) {
+  const s = String(c || "").trim(), m = /\/pase\/([A-Za-z0-9]+)/.exec(s) || /[?&]pase=([A-Za-z0-9]+)/.exec(s);
+  return (m ? m[1] : s).replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 40);
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+function esErrNegocio(x) { return /sesi[oó]n|permiso|vencid|desactivad|demasiadas|dni completo|ficha venci|no tiene acceso|funci[oó]n no permitida/i.test(String(x && x.message)); }
+function emgAhora() { return new Date(Date.now() + EMG.skew + EMG.off * 60000).toISOString().slice(0, 19).replace("T", " "); }
+const MOTIVOS = { dis: "Pase deshabilitado", aut: "Falta autorización", ina: "Evento no activo", "in": "Ya ingresó" };
+const enLinea = function () { return navigator.onLine; };
+
+function emgGuardar() {
+  try { localStorage.setItem(EMG_KEY, JSON.stringify({ activo: EMG.activo, auto: !!EMG.auto, pk: EMG.pk, cola: EMG.cola, quien: Auth.email, skew: EMG.skew, off: EMG.off })); }
+  catch (e) { toast("No se pudo guardar en el celular (almacenamiento lleno)."); }
+  idbEspejo();
+}
+function emgBorrarTodo() { redTurnoNuevo(false); EMG = { activo: false, pk: null, cola: [], quien: "", skew: 0, off: 0 }; MAPQ = new Map(); MAPD = new Map(); ls(EMG_KEY, null); idbLimpiar(false); }
+function emgMapas() {
+  MAPQ = new Map(); MAPD = new Map(); if (!EMG.pk) return;
+  EMG.pk.eventos.forEach(function (e, i) { e.it.forEach(function (x, j) { MAPQ.set(i + "|" + x[0], j); if (x[1]) MAPD.set(i + "|" + x[1], j); }); });
+}
+function emgMarcarLocal(i, j) { const x = EMG.pk.eventos[i].it[j]; x[2] = x[3] ? (x[2] === "sal" ? "ok" : "sal") : "in"; }
+
+function emgIniciar() {
+  nodoLeer();
+  let g = null; try { g = JSON.parse(ls(EMG_KEY) || "null"); } catch (e) {}
+  if (g) {
+    if (g.quien && g.quien !== Auth.email) { g.pk = null; toast("Había ingresos pendientes de otro operador: se sincronizan con tu usuario."); }
+    EMG = { activo: !!g.activo, auto: !!g.auto, pk: g.pk || null, cola: g.cola || [], quien: Auth.email, skew: g.skew || 0, off: g.off || 0 };
+    emgMapas();
+  }
+  emgReconciliar().then(function () { if (EMG.cola.length) idbEspejo(); else idbGuardarCfg(); });
+  pasivoOff = false; emgVencer(); emgPintar(); emgPantalla();
+  if (!emgSyncTimer) emgSyncTimer = setInterval(function () { if (Auth.tok && EMG.cola.length && enLinea() && !emgSinc) emgSincronizar(true); }, 15000);
+  if (EMG.cola.length && enLinea()) setTimeout(function () { if (!emgSinc && EMG.cola.length) emgSincronizar(true); }, 1500);
+  if (!enLinea()) emgAuto();
+  if (EMG.activo) { if (!emgTimers.length) emgEncender(false); } else emgPasivo();
+  camIniciar();
+}
+function emgVencer() {
+  if (EMG.pk && Date.now() - EMG.pk.gen > EMG_TTL_MS) { EMG.pk = null; MAPQ = new Map(); MAPD = new Map(); emgGuardar(); toast("El paquete de la puerta venció (más de 14 h): se borró del celular."); }
+}
+/* Preparación automática en segundo plano mientras haya internet (no avisa al administrador). */
+function emgPasivo() {
+  if (pasivoTimer) return;
+  const paso = function () {
+    if (pasivoOff || !Auth.tok) return;
+    emgVencer();
+    if (EMG.activo || !enLinea() || emgPrep || emgSinc || EMG.cola.length) return;
+    if (!EMG.pk || Date.now() - EMG.pk.gen > 600000) emgPreparar(true);
+  };
+  paso(); pasivoTimer = setInterval(paso, 60000);
+}
+function emgPantalla() {
+  try { if (!("wakeLock" in navigator) || wl) return; navigator.wakeLock.request("screen").then(function (l) { wl = l; l.addEventListener("release", function () { wl = null; }); }).catch(function () {}); } catch (e) {}
+}
+document.addEventListener("visibilitychange", function () { if (!document.hidden) { emgPantalla(); if (Auth.tok) emgReconciliar(); } });
+
+$("#emg-act").addEventListener("click", function () {
+  if (EMG.activo) { toast("La emergencia está activa. Para terminar usá «Cerrar turno»."); return; }
+  if (!confirm("Se activa el modo emergencia:\n• Si el servidor tarda más de 4 s o falla, se valida con los códigos guardados en este celular.\n• Se avisa al administrador.\n\n¿Activar?")) return;
+  EMG.activo = true; EMG.auto = false; emgGuardar();
+  api("emergenciaRegistrar", Auth.tok, "activar", "").catch(function () {});
+  emgEncender(true);
+});
+function emgEncender(preparar) {
+  emgPintar();
+  emgTimers.forEach(clearInterval); emgTimers = [];
+  emgLatido(); emgTimers.push(setInterval(emgLatido, 20000));
+  emgTimers.push(setInterval(function () { if (EMG.cola.length && enLinea() && !emgSinc) emgSincronizar(true); }, 15000));
+  emgTimers.push(setInterval(function () {
+    emgVolver();
+    emgVencer();
+    if (enLinea() && !EMG.cola.length && !emgPrep && !emgSinc && $("#v-res").classList.contains("hide") && (!EMG.pk || Date.now() - EMG.pk.gen > 150000)) emgPreparar(true);
+    emgPintar();
+  }, 20000));
+  if ((preparar || !EMG.pk) && enLinea()) emgPreparar(!preparar);
+  if (!EMG.pk && !enLinea()) toast("Sin conexión y sin la puerta preparada: solo se puede validar cuando vuelva la red. Consultá al coordinador por radio.");
+}
+/* Activación AUTOMÁTICA: si se cae internet (y la puerta está preparada) se pasa sola a modo emergencia. */
+function emgAuto() {
+  if (EMG.activo || !EMG.pk) return;
+  EMG.activo = true; EMG.auto = true; emgGuardar(); ls("chronos_emg_aviso", "1");
+  emgEncender(false);
+  toast("🚨 Sin conexión: modo emergencia activado automáticamente.");
+  emgAvisar();
+}
+/* Si la emergencia fue AUTOMÁTICA y el servidor vuelve a responder (y no hay ingresos pendientes), vuelve sola al modo normal. */
+let emgVolviendo = false, emgErr = "", emgSyncTimer = null;
+function emgVolver() {
+  if (!EMG.activo || !EMG.auto || emgVolviendo || !enLinea() || EMG.cola.length || emgSinc || !Auth.tok) return;
+  emgVolviendo = true;
+  conTimeout(api("accesoSesion", Auth.tok), 5000).then(function () {
+    EMG.activo = false; EMG.auto = false; emgGuardar();
+    emgTimers.forEach(clearInterval); emgTimers = [];
+    emgLatido(false); emgPintar(); emgPasivo();
+    toast("✔ Conexión recuperada: volvió al modo normal.");
+  }).catch(function (x) { if (esErrNegocio(x)) falla(x, true); })
+    .then(function () { emgVolviendo = false; });
+}
+/* Avisa al administrador apenas haya red (si la activación fue sin conexión). */
+function emgAvisar() {
+  if (!ls("chronos_emg_aviso") || !enLinea() || !Auth.tok) return;
+  api("emergenciaRegistrar", Auth.tok, "activar", "Activación automática (sin conexión)").then(function () { ls("chronos_emg_aviso", null); }).catch(function () {});
+}
+function emgLatido(activo) {
+  if (!enLinea() || !Auth.tok) return;
+  api("emergenciaLatido", Auth.tok, { activo: activo === false ? false : EMG.activo, pend: EMG.cola.length }).catch(function () {});
+}
+window.addEventListener("online", function () { emgAvisar(); emgLatido(); emgPintar(); if (EMG.cola.length) emgSincronizar(true); });
+window.addEventListener("offline", function () { emgAuto(); emgPintar(); });
+window.addEventListener("beforeunload", function (e) { if (EMG.activo || EMG.cola.length) { e.preventDefault(); e.returnValue = ""; } });
+
+function emgPintar() {
+  const on = enLinea(), chip = $("#red");
+  chip.className = "chip " + (on ? "on" : "off"); chip.textContent = on ? "En línea" : "Sin conexión";
+  const b = $("#emg-act"); b.classList.toggle("on", EMG.activo); b.textContent = EMG.activo ? "🚨 EMERGENCIA ACTIVA" : "🚨 ACTIVAR EMERGENCIA";
+  $("#pista").classList.toggle("hide", on || EMG.activo);
+  const n = EMG.pk ? EMG.pk.eventos.reduce(function (a, e) { return a + e.it.length; }, 0) : 0;
+  $("#ayuda").textContent = EMG.pk
+    ? "✔ Puerta lista para funcionar sin conexión (" + n + " códigos cifrados · preparada hace " + Math.max(0, Math.round((Date.now() - EMG.pk.gen) / 60000)) + " min)."
+    : (on ? "Preparando la puerta…" : "Puerta SIN preparar: se necesita internet una vez para descargar los códigos.");
+  if (EMG.cola.length && emgErr) $("#ayuda").textContent += " ⚠ No se pudo sincronizar: " + emgErr;
+  const sb = $("#b-sync"); sb.textContent = "Sincronizar (" + EMG.cola.length + ")"; sb.disabled = !EMG.cola.length || emgSinc;
+  $("#b-prep").disabled = emgPrep;
+  nodoPintar();
+}
+
+function emgPreparar(silencio) {
+  if (emgPrep) return Promise.resolve();
+  emgPrep = true; $("#b-prep").textContent = "Preparando…"; emgPintar();
+  return conTimeout(api("emergenciaPreparar", Auth.tok), 120000).then(function (p) {
+    EMG.pk = { gen: Date.now(), eventos: p.eventos }; EMG.skew = p.srv - Date.now(); EMG.off = p.off || 0;
+    emgMapas();
+    EMG.cola.forEach(function (it) {
+      const i = EMG.pk.eventos.findIndex(function (e) { return e.id === it.ev; });
+      const j = i < 0 ? undefined : (it.k === "qr" ? MAPQ : MAPD).get(i + "|" + it.h);
+      if (j !== undefined) emgMarcarLocal(i, j);
+    });
+    emgGuardar();
+    if (NODO) setTimeout(nodoSync, 300);   // sube el paquete nuevo al nodo
+    if (!silencio) toast("Puerta preparada: " + p.total + " códigos.");
+  }).catch(function (x) { if (!silencio) { if (esErrNegocio(x)) falla(x); else toast("No se pudo preparar la puerta: " + (x.message === "__tiempo__" ? "tardó demasiado." : x.message)); } })
+    .then(function () { emgPrep = false; $("#b-prep").textContent = "Preparar Puerta"; emgPintar(); });
+}
+$("#b-prep").addEventListener("click", function () { emgPreparar(false); });
+
+function emgSincronizar(silencio) {
+  if (emgSinc || !EMG.cola.length) return Promise.resolve();
+  emgSinc = true; emgPintar();
+  const lote = EMG.cola.slice(0, 300);
+  return conTimeout(api("emergenciaSincronizar", Auth.tok, lote), 90000).then(function (r) {
+    const hechos = {}, conf = [];
+    r.resultados.forEach(function (x) {
+      if (x.estado !== "err") hechos[x.id] = true;
+      if (x.estado === "conflicto" || x.estado === "nf" || x.estado === "cerrado") conf.push(x);
+    });
+    emgErr = "";
+    nodoRescatar(r.resultados);
+    EMG.cola = EMG.cola.filter(function (it) { return !hechos[it.id]; });
+    emgGuardar();
+    if (conf.length) emgMostrarConf(conf);
+    if (!silencio || r.resumen.ok) toast("Sincronizado: " + (r.resumen.ok || 0) + " registrados" + (r.resumen.dup ? ", " + r.resumen.dup + " repetidos" : "") + (EMG.cola.length ? ", " + EMG.cola.length + " pendientes" : "") + ".");
+    emgLatido();
+  }).catch(function (x) { emgErr = x.message === "__tiempo__" ? "el servidor tardó demasiado" : String(x.message || x); if (!silencio) toast(esErrNegocio(x) ? x.message : "No hay conexión estable. Los ingresos siguen guardados en el celular."); else if (esErrNegocio(x)) falla(x, true); })
+    .then(function () { emgSinc = false; emgPintar(); if (EMG.cola.length && enLinea()) setTimeout(function () { if (!emgSinc && EMG.cola.length) emgSincronizar(true); }, 4000); });
+}
+$("#b-sync").addEventListener("click", function () { emgSincronizar(false); });
+
+$("#b-cerrar").addEventListener("click", function () {
+  if (!confirm("Se sincronizan los ingresos pendientes y después se borran del celular los códigos cifrados y la cola. ¿Cerrar el turno?")) return;
+  const fin = function () {
+    if (EMG.cola.length) { toast("Quedan " + EMG.cola.length + " ingresos sin sincronizar. Conectate e intentá de nuevo."); return; }
+    api("emergenciaRegistrar", Auth.tok, "cerrar_turno", "").catch(function () {}); emgLatido(false);
+    pasivoOff = true; camDetener(); emgTimers.forEach(clearInterval); emgTimers = []; emgBorrarTodo(); emgPintar(); $("#conf").classList.add("hide");
+    toast("Turno cerrado. Datos borrados del celular.");
+  };
+  if (EMG.cola.length) emgSincronizar(false).then(fin); else fin();
+});
+$("#salir").addEventListener("click", function () {
+  if (EMG.cola.length) { toast("Hay " + EMG.cola.length + " ingresos sin sincronizar. Sincronizá antes de salir."); return; }
+  if (!confirm("¿Salir? Se borran los datos guardados en este celular y para volver a ingresar hará falta internet.")) return;
+  camDetener(); emgTimers.forEach(clearInterval); emgTimers = []; pasivoOff = true; redTurnoNuevo(true); nodoOlvidar(); emgBorrarTodo(); idbLimpiar(true); ls("chronos_pwa_ses", null); Auth = { tok: "", rol: "", nombre: "", email: "" }; pantallaLogin();
+});
+
+
+/* =====================================================================
+   NODO LOCAL — puente entre las puertas cuando no hay internet
+   El administrador corre el nodo en una PC de la puerta y empareja cada celular una vez (QR del panel).
+   Con el celular emparejado, cuando falla el servidor la decisión "¿este pase ya entró?" la toma el NODO, que ve
+   a todas las puertas: así dos celulares sin internet no validan el mismo pase. Si el nodo tampoco responde, el celular
+   sigue como antes (decide solo) y le avisa al nodo apenas vuelva a verlo. La cola hacia la planilla no cambia.
+   ===================================================================== */
+const NODO_KEY = "chronos_nodo_v1", NODO_NOM_KEY = "chronos_nodo_nombre";
+let NODO = null, nodoEstado = "off", nodoFallos = 0, nodoTimer = null, nodoBusy = false, nodoInfo = null, nodoUltPay = "", nodoUltPayT = 0;
+function nodoNombre() { return ($("#nodo-nom").value || "").trim() || ls(NODO_NOM_KEY) || Auth.nombre || "Celular"; }
+function nodoLeer() { try { NODO = JSON.parse(ls(NODO_KEY) || "null"); } catch (e) { NODO = null; } if (NODO && !Array.isArray(NODO.pi)) NODO.pi = []; nodoEstado = NODO ? "perdido" : "off"; }
+function nodoGuardar() { ls(NODO_KEY, NODO ? JSON.stringify(NODO) : null); }
+function nodoLlamar(url, cuerpo, ms) {
+  const ac = typeof AbortController === "function" ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, ms || 2500);
+  return fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(cuerpo), signal: ac ? ac.signal : undefined })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { clearTimeout(t); if (!j || !j.ok) throw new Error((j && j.error) || "Error del nodo"); return j.d; })
+    .catch(function (e) { clearTimeout(t); throw e; });
+}
+function nodoApi(fn, args, ms) {
+  if (!NODO) return Promise.reject(new Error("sin nodo"));
+  if (NODO.tipo === "hub") return redHubLocal(fn, args);            // este celular ES el puente: llamada local
+  if (NODO.tipo === "p2p") return redLlamar(fn, args, ms);          // enlace directo con el celular del administrador
+  return nodoLlamar(NODO.url, { fn: fn, d: NODO.d, k: NODO.k, args: args || {} }, ms);
+}
+function nodoOlvidar(aviso) {
+  clearInterval(nodoTimer); nodoTimer = null; if (NODO && NODO.tipo) redCerrarTodo(); NODO = null; nodoEstado = "off"; nodoInfo = null; nodoGuardar(); nodoPintar();
+  if (aviso) toast(aviso);
+}
+function nodoPerdio(x) {
+  if (/no emparejado/i.test(String(x && x.message))) { nodoOlvidar("El administrador quitó este celular del nodo. Hay que emparejarlo de nuevo."); return; }
+  nodoFallos++; if (nodoFallos >= 2 && nodoEstado !== "perdido") { nodoEstado = "perdido"; nodoPintar(); }
+}
+
+function nodoEmparejar(txt) {
+  txt = String(txt || "").trim();
+  const p = txt.split("|");
+  if (p[0] !== "CHRONOSNODO" || !/^https:\/\/[^\s|]+$/.test(p[1] || "") || !/^\d{6}$/.test(p[2] || "")) { toast("El código de emparejamiento no es válido."); return; }
+  if (txt === nodoUltPay && Date.now() - nodoUltPayT < 20000) return;   // la cámara lee el mismo QR varias veces seguidas
+  nodoUltPay = txt; nodoUltPayT = Date.now();
+  const url = p[1].replace(/\/+$/, "");
+  toast("Emparejando con el nodo…");
+  nodoLlamar(url, { fn: "emparejar", args: { codigo: p[2], nombre: nodoNombre() } }, 8000).then(function (r) {
+    ls(NODO_NOM_KEY, nodoNombre());
+    NODO = { url: url, d: r.d, k: r.k, nodo: r.nodo || p[3] || "Nodo", seq: 0, gen: 0, pi: [] }; nodoGuardar();
+    nodoFallos = 0; nodoEstado = "ok"; nodoIniciar(); nodoPintar();
+    $("#nodo-man").value = "";
+    toast("✔ Emparejado con " + NODO.nodo + ".");
+  }).catch(function (x) {
+    nodoUltPay = "";
+    toast(x && x.message && !/Failed to fetch|Abort|NetworkError|Load failed/i.test(x.message) ? x.message
+      : "No se pudo contactar al nodo. Revisá que estés en su Wi-Fi y, si el nodo no usa dominio, que hayas instalado su certificado (guía en la dirección http del panel).");
+  });
+}
+
+function nodoIniciar() {
+  if (!NODO) nodoLeer();
+  const n = $("#nodo-nom"); if (!n.value) n.value = ls(NODO_NOM_KEY) || "";
+  if (NODO && NODO.tipo === "hub") { nodoEstado = "ok"; hubCargar(); }
+  if (NODO && !nodoTimer) { nodoTimer = setInterval(nodoSync, 4000); nodoSync(); }
+  nodoPintar();
+}
+function nodoPintar() {
+  if (!$("#nodo-chip")) return;
+  const c = $("#nodo-chip"), t = $("#nodo-txt"), admin = Auth.rol === "admin";
+  const hub = !!(NODO && NODO.tipo === "hub"), p2p = !!(NODO && NODO.tipo === "p2p");
+  $("#nodo-pc").classList.toggle("hide", !!NODO);
+  $("#nodo-quitar").classList.toggle("hide", !NODO || hub);
+  $("#red-adm").classList.toggle("hide", !admin || (!!NODO && !hub));
+  $("#red-puente").classList.toggle("hide", hub); $("#red-puente-n").classList.toggle("hide", hub); $("#red-hub").classList.toggle("hide", !hub);
+  $("#red-cli").classList.toggle("hide", admin || !!NODO);
+  const dot = $("#menu-dot"); if (dot) dot.className = !NODO ? "" : (hub || nodoEstado === "ok" ? "on" : "mid");
+  if (!NODO) { c.className = "chip off"; c.textContent = "Sin emparejar"; t.textContent = admin ? "Activá este celular como puente y emparejá los celulares de la puerta: sin internet, todas las puertas van a compartir quién ya ingresó." : "Emparejá este celular con el administrador para que, sin internet, todas las puertas compartan quién ya ingresó."; return; }
+  const ing = hub ? hubTotales() : (nodoInfo ? (nodoInfo.eventos || []).reduce(function (a, e) { return a + (e.ing || 0); }, 0) : 0);
+  const pend = nodoPendientes().length;
+  if (hub) {
+    const ids = HUB ? Object.keys(HUB.disp).filter(function (id) { return id !== "yo" && !HUB.disp[id].revocado; }) : [], on = ids.filter(redConectado).length;
+    c.className = "chip on"; c.textContent = "Puente activo";
+    t.textContent = on + " de " + ids.length + " celulares conectados · " + ing + " ingresos registrados." + (EMG.pk ? "" : " Falta «Preparar Puerta» en este celular.");
+  } else if (nodoEstado === "ok") { c.className = "chip on"; c.textContent = "Conectado"; t.textContent = (NODO.nodo || "Nodo") + " · " + ing + " ingresos registrados" + (pend ? " · avisando " + pend : "") + "."; }
+  else {
+    c.className = "chip mid"; c.textContent = "Sin contacto";
+    t.textContent = (p2p ? "No hay enlace con el celular del administrador. " : "No se ve el nodo. ") + "Este celular sigue validando solo con sus datos" + (pend ? " (" + pend + " ingresos por avisar)" : "") + "." + (p2p ? " Pedile al administrador que toque «Reconectar» en este celular y leé su QR." : " Revisá que estés en la Wi-Fi del nodo.");
+  }
+}
+$("#nodo-emp").addEventListener("click", function () { const v = $("#nodo-man").value; if (!v.trim()) { toast("Apuntá la cámara al QR del panel o pegá el código."); camIniciar(); return; } nodoEmparejar(v); });
+$("#nodo-nom").addEventListener("change", function () { ls(NODO_NOM_KEY, nodoNombre()); });
+$("#nodo-quitar").addEventListener("click", function () { if (confirm("¿Desemparejar este celular de la red de la puerta?")) nodoOlvidar("Celular desemparejado."); });
+
+/* Ingresos que el nodo todavía no conoce: los hechos sin poder consultarlo y los registrados en el servidor. */
+function nodoPendientes() {
+  const l = [];
+  EMG.cola.forEach(function (it) { if (!it.nd) l.push({ cid: it.id, ev: it.ev, h: it.h, k: it.k, t: it.t, c0: it.c0 }); });
+  return NODO ? l.concat(NODO.pi) : l;
+}
+/* Antes de pasar a "sincronizado con el servidor" un ingreso que el nodo no vio, se lo guarda para avisarle después. */
+function nodoRescatar(resultados) {
+  if (!NODO) return;
+  const ok = {}; (resultados || []).forEach(function (x) { if (x.estado === "ok") ok[x.id] = true; });
+  EMG.cola.forEach(function (it) { if (!it.nd && ok[it.id]) NODO.pi.push({ cid: it.id, ev: it.ev, h: it.h, k: it.k, t: it.t, srv: 1 }); });
+  nodoGuardar();
+}
+/* Ingreso validado EN LÍNEA por el servidor: se marca acá y se le avisa al nodo para que lo sepan las demás puertas. */
+function nodoRegistrarOnline(cod, r) {
+  if (!NODO || !EMG.pk || !r || r.resultado !== "permitido" || r.offline) return;
+  const tk = extraerToken(cod), evs = EMG.pk.eventos; if (!tk) return;
+  Promise.all(evs.map(function (e) { return sha(e.salt + ":" + tk); })).then(function (hs) {
+    for (let i = 0; i < evs.length; i++) {
+      const j = MAPQ.get(i + "|" + hs[i]); if (j === undefined) continue;
+      NODO.pi.push({ cid: uid(), ev: evs[i].id, h: hs[i], k: "qr", t: emgAhora(), srv: 1, c0: evs[i].it[j][2] });
+      emgMarcarLocal(i, j); emgGuardar(); nodoGuardar();
+      if (nodoEstado === "ok") nodoInformar();
+      return;
+    }
+  }).catch(function () {});
+}
+function nodoReservar(x) {
+  if (!NODO) return Promise.resolve(null);
+  return nodoApi("reservar", x, 1800).then(function (r) {
+    nodoFallos = 0; if (nodoEstado !== "ok") { nodoEstado = "ok"; nodoPintar(); }
+    if (r.estado === "nf") { setTimeout(nodoSync, 100); return null; }   // el nodo no tiene el paquete: se lo sube y este celular decide solo
+    return r;
+  }).catch(function (e) { nodoPerdio(e); return null; });
+}
+function nodoInformar() {
+  const pend = nodoPendientes(); if (!pend.length) return Promise.resolve();
+  const items = pend.slice(0, 300).map(function (x) { return { cid: x.cid, ev: x.ev, h: x.h, k: x.k, t: x.t, srv: x.srv ? 1 : 0 }; });
+  return nodoApi("informar", { items: items }, 8000).then(function (r) {
+    const hecho = {}, conf = [];
+    r.resultados.forEach(function (x) {
+      if (x.estado === "nf" || x.estado === "err") return;   // se reintenta cuando el nodo tenga el paquete
+      hecho[x.id] = true;
+      if (x.estado === "conflicto" || x.estado === "no") conf.push({ iniciales: "Ingreso repetido", motivo: "ya había ingresado" + (x.por ? " por " + x.por : " por otra puerta"), hora: x.hora || "" });
+    });
+    let cambio = false;
+    EMG.cola.forEach(function (it) { if (!it.nd && hecho[it.id]) { it.nd = 1; cambio = true; } });
+    NODO.pi = NODO.pi.filter(function (x) { return !hecho[x.cid]; });
+    nodoGuardar(); if (cambio) emgGuardar();
+    if (conf.length) emgMostrarConf(conf);
+  }).catch(function (e) { nodoPerdio(e); });
+}
+/* Cambios que hicieron las otras puertas: se copian al paquete de este celular (también sirve si después se pierde el nodo). */
+function nodoAplicar(cambios) {
+  if (!EMG.pk) return false;
+  const mios = {}; EMG.cola.forEach(function (it) { if (!it.nd) mios[it.ev + "|" + it.h] = true; });
+  let n = 0;
+  cambios.forEach(function (c) {
+    if (mios[c[0] + "|" + c[1]]) return;
+    const i = EMG.pk.eventos.findIndex(function (e) { return e.id === c[0]; }); if (i < 0) return;
+    const j = MAPQ.get(i + "|" + c[1]); if (j === undefined) return;
+    const x = EMG.pk.eventos[i].it[j]; if (x[2] !== c[2]) { x[2] = c[2]; n++; }
+  });
+  return n > 0;
+}
+/* Copia del paquete para subir al nodo: sin las marcas propias que el nodo todavía no conoce (así no se confunden con un conflicto). */
+function nodoPaquete() {
+  const eventos = EMG.pk.eventos.map(function (e) { return { id: e.id, nombre: e.nombre, salt: e.salt, it: e.it.map(function (x) { return x.slice(); }) }; });
+  EMG.cola.forEach(function (it) {
+    if (it.nd) return;
+    const i = eventos.findIndex(function (e) { return e.id === it.ev; }); if (i < 0) return;
+    const j = (it.k === "qr" ? MAPQ : MAPD).get(i + "|" + it.h); if (j !== undefined && it.c0) eventos[i].it[j][2] = it.c0;
+  });
+  return { eventos: eventos };
+}
+function nodoSubir(info) {
+  if (!EMG.pk) return Promise.resolve();
+  const faltan = EMG.pk.eventos.some(function (e) { const h = (info.eventos || []).find(function (x) { return x.id === e.id; }); return !h || h.n < e.it.length; });
+  if (!faltan && NODO.gen === EMG.pk.gen) return Promise.resolve();
+  return nodoApi("cargar", { pk: nodoPaquete(), gen: EMG.pk.gen }, 30000).then(function () { NODO.gen = EMG.pk.gen; nodoGuardar(); });
+}
+function nodoSync() {
+  if (!NODO || nodoBusy) return Promise.resolve();
+  nodoBusy = true;
+  return nodoApi("sync", { desde: NODO.seq, pend: EMG.cola.length, activo: !!EMG.activo, nombre: nodoNombre() }, 2500).then(function (r) {
+    nodoFallos = 0; nodoEstado = "ok"; nodoInfo = r;
+    if (r.seq < NODO.seq) NODO.seq = 0;   // el administrador reinició el nodo: se vuelve a empezar
+    else { if (r.cambios.length && nodoAplicar(r.cambios)) emgGuardar(); NODO.seq = r.seq; }
+    nodoGuardar();
+    return nodoSubir(r).then(nodoInformar);
+  }).catch(nodoPerdio).then(function () { nodoBusy = false; nodoPintar(); });
+}
+
+/* ---------- Validación con respaldo ---------- */
+function validarSeg(cod) {
+  if (!enLinea()) { emgAuto(); return validarLocal(cod); }   // sin red: entra solo en emergencia
+  return conTimeout(api("escanerValidar", Auth.tok, cod), EMG.activo ? EMG_LIMITE_MS : 8000).then(function (r) { nodoRegistrarOnline(cod, r); return r; }).catch(function (x) {
+    if (esErrNegocio(x) || /^No se ley/.test(x.message)) throw x;
+    if (!EMG.pk && !EMG.activo) throw x;   // no hay paquete guardado: no se puede validar sin servidor
+    emgAuto();
+    return validarLocal(cod);
+  });
+}
+function respLocal(ok, motivo, extra) { return Object.assign({ resultado: ok ? "permitido" : "denegado", tipo: "ingreso", motivo: motivo || "", nombre: "", categoria: "", offline: true }, extra || {}); }
+function decidirLocal(i, j, k, h) {
+  const e = EMG.pk.eventos[i], x = e.it[j], c = x[2];
+  if (c !== "ok" && c !== "sal") return Promise.resolve(respLocal(false, MOTIVOS[c] || "No habilitado"));
+  const cid = uid(), t = emgAhora();
+  // Con el nodo local emparejado, él decide (así dos puertas sin internet no validan el mismo pase). Sin nodo, decide este celular.
+  return nodoReservar({ cid: cid, ev: e.id, h: h, k: k, t: t }).then(function (nr) {
+    if (nr && nr.estado === "no") {   // otra puerta ya lo registró
+      if (nr.c) x[2] = nr.c;
+      emgGuardar(); emgPintar();
+      return respLocal(false, nr.motivo || "Ya ingresó", { hora: nr.hora || "", nombre: nr.por ? "Ingresó por " + nr.por : "" });
+    }
+    const it = { id: cid, ev: e.id, h: h, k: k, t: t, c0: c };
+    if (nr && nr.estado === "ok") it.nd = 1;   // el nodo ya lo tiene anotado
+    EMG.cola.push(it);
+    if (nr && nr.estado === "ok") x[2] = nr.c; else emgMarcarLocal(i, j);   // con el nodo manda su estado (este celular puede tener datos viejos)
+    const tipo = nr && nr.estado === "ok" ? nr.tipo : (c === "sal" ? "salida" : "ingreso");
+    emgGuardar(); emgPintar();
+    if (enLinea()) setTimeout(function () { if (!emgSinc && EMG.cola.length) emgSincronizar(true); }, 2500);
+    return respLocal(true, "", { tipo: tipo, nombre: "Modo sin conexión", categoria: (tipo === "salida" ? "Salida" : "Autorizado") + (nr && nr.estado === "ok" ? " · validado en la red local" : " · se sincroniza al volver la red"), mesa: x[4], mesas: !!x[4], menor: !!x[3] });
+  });
+}
+function validarLocal(cod) {
+  if (!EMG.pk) return Promise.reject(new Error("Sin conexión y sin la puerta preparada. Pedí autorización al coordinador."));
+  if (/\/grupo\/|[?&]grupo=/i.test(cod)) return Promise.reject(new Error("El pase grupal necesita conexión. Escaneá cada QR individual."));
+  const tk = extraerToken(cod);
+  if (!tk) return Promise.reject(new Error("No se leyó ningún código."));
+  const evs = EMG.pk.eventos;
+  return Promise.all(evs.map(function (e) { return sha(e.salt + ":" + tk); })).then(function (hs) {
+    for (let i = 0; i < evs.length; i++) { const j = MAPQ.get(i + "|" + hs[i]); if (j !== undefined) return decidirLocal(i, j, "qr", hs[i]); }
+    return respLocal(false, "Código no reconocido");
+  });
+}
+
+/* ---------- Resultado a pantalla completa ---------- */
+function mostrarResultado(r) {
+  const ok = r.resultado === "permitido", el = $("#v-res");
+  el.className = "resultado " + (ok ? "ok" : "mal");
+  $("#res-t").textContent = ok ? (r.tipo === "salida" ? "Salida registrada" : "Acceso permitido") : "Acceso denegado";
+  $("#res-n").textContent = r.nombre || "";
+  $("#res-s").textContent = ok ? (r.categoria || "Autorizado") : (r.motivo || "") + (r.motivo === "Ya ingresó" && r.hora ? " · " + fHora(r.hora) : "") + (r.nombre && r.categoria ? " · " + r.categoria : "");
+  const mesa = $("#res-mesa"), ext = $("#res-ext"); mesa.classList.add("hide"); ext.classList.add("hide");
+  if (r.tipo !== "salida" && r.nombre) {
+    if (r.rol === "Egresado") { mesa.textContent = "Egresado/a"; mesa.classList.remove("hide"); }
+    else if (r.mesa) { mesa.textContent = "Mesa " + r.mesa; mesa.classList.remove("hide"); }
+    else if (r.mesas && ok) { mesa.textContent = "Sin mesa asignada"; mesa.classList.remove("hide"); }
+    const t2 = r.rol === "Egresado" ? (r.egresado_curso ? "Curso " + r.egresado_curso : "") : r.egresado ? "Egresado/a: " + r.egresado + (r.egresado_curso ? " · " + r.egresado_curso : "") : (r.tipo_evento !== "egresados" ? (r.grupo || "") : "");
+    if (t2) { ext.textContent = t2; ext.classList.remove("hide"); }
+  }
+  $("#res-sig").classList.remove("hide");
+  if (navigator.vibrate) navigator.vibrate(ok ? 120 : [200, 80, 200]);
+}
+function resultadoCargando() {
+  $("#v-res").className = "resultado cargando"; $("#res-t").textContent = "Validando…"; $("#res-n").textContent = ""; $("#res-s").textContent = "";
+  $("#res-mesa").classList.add("hide"); $("#res-ext").classList.add("hide"); $("#res-sig").classList.add("hide");
+}
+$("#res-sig").addEventListener("click", function () { $("#v-res").classList.add("hide"); });
+
+function validarTexto(cod) {
+  cod = String(cod || "").trim();
+  if (!cod) { toast("Pegá el link o el código del pase."); return; }
+  if (/^CHRONOSNODO\|/.test(cod)) { nodoEmparejar(cod); return; }
+  if (/^CHRONOSP2P\|/.test(cod)) { redTexto(cod); return; }
+  if (/\/grupo\/|[?&]grupo=/i.test(cod)) { toast("Los pases grupales se abren desde la pantalla de Puerta en línea."); return; }
+  resultadoCargando();
+  validarSeg(cod).then(mostrarResultado).catch(function (x) { $("#v-res").classList.add("hide"); falla(x); toast(x.message === "__tiempo__" ? "Sin respuesta." : x.message); });
+}
+$("#m-ok").addEventListener("click", function () { const v = $("#m-cod").value; $("#m-cod").value = ""; validarTexto(v); });
+$("#m-cod").addEventListener("keydown", function (e) { if (e.key === "Enter") $("#m-ok").click(); });
+
+/* ---------- Lector de QR (BarcodeDetector o jsQR guardado en la app) ---------- */
+function cargarJsQR() {
+  return new Promise(function (ok, ko) {
+    if (window.jsQR) { ok(); return; }
+    const s = document.createElement("script"); s.src = "jsQR.js"; s.onload = function () { ok(); }; s.onerror = function () { ko(new Error("No se pudo cargar el lector de QR.")); }; document.head.appendChild(s);
+  });
+}
+function camMsg(t) { $("#cam-msg").textContent = t; }
+function camIniciar() {
+  if (camStream) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camMsg("Este navegador no puede abrir la cámara. Usá el campo de código o el Punto de Emergencia."); return; }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }).then(function (st) {
+    camStream = st; const v = $("#cam-v"); v.srcObject = st; return v.play();
+  }).then(function () {
+    $("#cam-btn").textContent = "Detener cámara"; camMsg("Apuntá la cámara al QR del pase.");
+    if ("BarcodeDetector" in window) { try { camDet = new BarcodeDetector({ formats: ["qr_code"] }); } catch (e) { camDet = null; } }
+    return camDet ? null : cargarJsQR();
+  }).then(function () { camTimer = setInterval(camLeer, 250); }).catch(function (x) {
+    camDetener(); camMsg("No se pudo usar la cámara (" + (x && x.name === "NotAllowedError" ? "permiso denegado" : (x && x.message) || "error") + "). Usá el campo de código o el Punto de Emergencia.");
+  });
+}
+function camDetener() {
+  clearInterval(camTimer); camTimer = null;
+  if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+  const v = $("#cam-v"); if (v) v.srcObject = null;
+  $("#cam-btn").textContent = "Iniciar cámara";
+}
+function camLeer() {
+  if (!camStream || !$("#v-res").classList.contains("hide")) return;
+  const v = $("#cam-v"); if (v.readyState < 2) return;
+  if (camDet) { camDet.detect(v).then(function (r) { if (r && r[0]) camLeyo(r[0].rawValue); }).catch(function () {}); return; }
+  const c = $("#cam-c"), w = Math.min(640, v.videoWidth); if (!w) return; const h = Math.round(w * v.videoHeight / v.videoWidth);
+  c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(v, 0, 0, w, h);
+  const q = window.jsQR && jsQR(x.getImageData(0, 0, w, h).data, w, h); if (q && q.data) camLeyo(q.data);
+}
+function camLeyo(val) {
+  if (val === camUlt && Date.now() - camUltT < 4000) return;
+  camUlt = val; camUltT = Date.now();
+  if (navigator.vibrate) navigator.vibrate(40);
+  validarTexto(val);
+}
+$("#cam-btn").addEventListener("click", function () { if (camStream) camDetener(); else camIniciar(); });
+
+/* ---------- Punto de Emergencia (DNI exacto) ---------- */
+$("#b-punto").addEventListener("click", function () {
+  camDetener(); $("#b-cam").classList.add("hide"); $("#b-dni").classList.remove("hide");
+  $("#dni-in").value = ""; $("#fichas").innerHTML = ""; $("#dni-in").focus();
+});
+$("#dni-volver").addEventListener("click", function () {
+  $("#dni-in").value = ""; $("#fichas").innerHTML = ""; emgFichas = []; emgDniActual = "";
+  $("#b-dni").classList.add("hide"); $("#b-cam").classList.remove("hide"); camIniciar();
+});
+$("#dni-in").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("#dni-buscar").click(); } });
+
+function buscarDniLocal(d) {
+  if (!EMG.pk) return Promise.reject(new Error("Sin conexión y sin la puerta preparada. Pedí autorización al coordinador."));
+  const evs = EMG.pk.eventos;
+  return Promise.all(evs.map(function (e) { return sha(e.salt + ":" + d); })).then(function (hs) {
+    const fichas = [];
+    evs.forEach(function (e, i) {
+      const j = MAPD.get(i + "|" + hs[i]); if (j === undefined) return;
+      const x = e.it[j], c = x[2];
+      fichas.push({ local: true, i: i, j: j, h: hs[i], iniciales: "", estado: c, ok: c === "ok" || c === "sal", tipo: c === "sal" ? "salida" : "ingreso", motivo: MOTIVOS[c] || "", menor: !!x[3], mesa: x[4], evento: e.nombre, categoria: "" });
+    });
+    return { fichas: fichas };
+  });
+}
+$("#dni-buscar").addEventListener("click", function () {
+  const d = normDoc($("#dni-in").value), b = $("#dni-buscar");
+  if (d.length < 5) { toast("Ingresá el DNI completo."); return; }
+  b.disabled = true; emgDniActual = d; $("#fichas").innerHTML = "";
+  const p = enLinea()
+    ? conTimeout(api("emergenciaBuscarDni", Auth.tok, d), EMG_LIMITE_MS).catch(function (x) { if (esErrNegocio(x)) throw x; emgAuto(); return buscarDniLocal(d); })
+    : (emgAuto(), buscarDniLocal(d));
+  p.then(pintarFichas).catch(function (x) { toast(x.message === "__tiempo__" ? "Sin respuesta." : x.message); falla(x, true); }).then(function () { b.disabled = false; });
+});
+function pintarFichas(r) {
+  emgFichas = r.fichas || [];
+  const cont = $("#fichas");
+  if (!emgFichas.length) { cont.innerHTML = '<div class="ficha mal"><div class="ini">NO ENCONTRADO</div><div class="sub">Ese DNI no figura en ningún evento activo hoy.</div></div>'; return; }
+  cont.innerHTML = emgFichas.map(function (f, n) {
+    const ini = f.nombre || f.iniciales || (f.local ? "DNI " + (f.ok ? "habilitado" : "no habilitado") : "");
+    const sub = f.ok ? (f.tipo === "salida" ? "Menor adentro · corresponde SALIDA" : "Habilitado" + (f.menor ? " · menor autorizado" : "")) : f.motivo || "No habilitado";
+    const ext = [f.evento, f.categoria, f.mesa ? "Mesa " + f.mesa : "", f.local ? "sin conexión" : ""].filter(Boolean).join(" · ");
+    return '<div class="ficha ' + (f.ok ? "ok" : "mal") + '"><div class="ini">' + esc(ini) + '</div><div class="sub">' + esc(sub) + '</div><div class="sub" style="font-size:13px;opacity:.8">' + esc(ext) + "</div>" +
+      (f.ok ? '<button data-n="' + n + '" type="button">Marcar Ingreso</button>' : "") + "</div>";
+  }).join("");
+}
+$("#fichas").addEventListener("click", function (e) {
+  const b = e.target.closest("button[data-n]"); if (!b) return;
+  const f = emgFichas[Number(b.dataset.n)]; if (!f) return;
+  b.disabled = true;
+  const fin = function (r) { mostrarResultado(r); $("#dni-in").value = ""; $("#fichas").innerHTML = ""; emgFichas = []; emgDniActual = ""; };
+  let p;
+  if (f.local) p = decidirLocal(f.i, f.j, "dni", f.h);
+  else p = conTimeout(api("emergenciaMarcarIngreso", Auth.tok, f.ticket), EMG_LIMITE_MS).catch(function (x) {
+    if (esErrNegocio(x)) throw x;
+    emgAuto();
+    return buscarDniLocal(emgDniActual).then(function (r2) {
+      const l = r2.fichas[0]; if (!l) throw new Error("Sin conexión y sin la puerta preparada.");
+      return decidirLocal(l.i, l.j, "dni", l.h);
+    });
+  });
+  p.then(fin).catch(function (x) { b.disabled = false; toast(x.message); falla(x, true); });
+});
+
+arrancar();
+</script>
+</body>
+</html>
